@@ -4126,6 +4126,8 @@ public :
    typedef vector< vector < vector < TH1EFT* >>> D3HistsContainer;
    typedef vector< vector < vector < vector< TH1F* >>>> normalD4HistsContainer;
    typedef vector< vector < vector < TH1F*>>> normalD3HistsContainer;
+   typedef vector< vector < TH1F*>> normalD2HistsContainer;
+   typedef vector< vector < TH2F*>> normalD2Hists2DContainer;
    D3HistsContainer Hists;
    D3HistsContainer HistsFA;
    D4HistsContainer HistsFAUp;
@@ -4136,17 +4138,30 @@ public :
    D3HistsContainer HistsSysCompactUp;
    D3HistsContainer HistsSysCompactDown;
    normalD4HistsContainer HistsTopTagSF;
+   normalD2HistsContainer HistsleptonEff;
+   normalD2Hists2DContainer Hists2DleptonEff;
    normalD4HistsContainer HistsNormalSysUp;
    normalD4HistsContainer HistsNormalSysDown;
    TH1EFT *h_test;
    TH1F *h_testNormal;
+   TH2F *h_testNormal2D;   
    void inputs(TString data,string year);
    void initiateHists(TString data,string year, bool ifSys);
    void endHists(TString data,string year, bool ifSys);
    bool trigger(TString data,TString dataset, string year);
+
+////////////////////////////TOP TAGGING scale factor module ////////////////////////////////////////////////////////   
    void topTagSF_init();
    void topTagSF_analysis(int cat, int ch, jet_candidate *J, float w, TString year);
    void topTagSF_end();
+///////////////////////////LEPTON trigger and ID efficiencies module/////////////////////////////////////////////////////////
+   bool leptonEffAnalysis_isTagMu(int l);
+   bool leptonEffAnalysis_isTagEle(int l);
+   bool leptonEffAnalysis_isProbe(int l);
+   void leptonEffAnalysis_init();
+   void leptonEffAnalysis_analysis(TString data, TString dataset, TString year, float weight);
+   void leptonEffAnalysis_end();  
+   std::vector<TString> leptonEffType{"mu_dxydz_num","mu_dxydz_den","mu_iso_num","mu_iso_den","mu_trigger_num","mu_trigger_den","ele_triggerSeeded_num", "ele_triggerSeeded_den","ele_triggerUnseeded_num", "ele_triggerUnseeded_den","ele_iso_num", "ele_iso_den"}; 
 ////////////////////////////////////////////////////////////////////////////////////
    void objectSelection(TString data,string year);
    void objectSelectionEnd();
@@ -4228,15 +4243,15 @@ public :
    std::vector<TString> channels{"2l_eeInZ", "2l_mmInZ", "2l_eeOutZ", "2l_mmOutZ", "2l_em"};
    std::vector<TString> channelsFA{};
    std::vector<TString> channelsSys{};
-   std::vector<TString> regions{"All", "2b0t","1b0t","0b0t","0b1t","1b1t","2b1t","2t"};
-   std::vector<TString> sys{"eleRecoId","eleIso","muRecoId","muIso","triggerSF","pu","bcTagSfCorr","LTagSfCorr","bcTagSfUnCorr","LTagSfUnCorr","topTagSF"};
+   std::vector<TString> regions{"All", "AllLepIso","2b0t","1b0t","0b0t","0b1t","1b1t","2b1t","2t","1b1tMttG600","2tMttG600"};
+   std::vector<TString> sys{"eleRecoId","eleIso","muRecoId","triggerSF","pu","bcTagSfCorr","LTagSfCorr","bcTagSfUnCorr","LTagSfUnCorr","topTagSF"};
    //{,"prefiring","bcTagSfCorr","LTagSfCorr","bcTagSfUnCorr","LTagSfUnCorr","JetPuID", "JesFlavorQCD", "JesBBEC1", "JesAbsolute", "JesRelativeBal", "JesRelativeSample","Jes","Jer","UnclustEn"};
    std::vector<TString> sysJec{"JesFlavorQCD", "JesBBEC1", "JesAbsolute", "JesRelativeBal", "JesRelativeSample","Jes","Jer"};
    std::vector<TString> sysNotWeight{"JesFlavorQCD", "JesBBEC1", "JesAbsolute", "JesRelativeBal", "JesRelativeSample","Jes","Jer","UnclustEn"};
    std::vector<TString> sysNormal{"Jes","Jer"};
    std::vector<TString> sysFA{"fakeAll","fakePt","fakeEta"};
    std::vector<TString> catTopTagSF{"top","lPb","lPnonb","nonlPb"};
-   std::vector<TString> channelsTopTagSF{"E2l_eeInZ_0b","M2l_mmInZ_0b","E2l_em_1b","M2l_em_1b"};
+   std::vector<TString> channelsTopTagSF{"E2l_em_1b","M2l_em_1b"};
    std::vector<TString> regionsTopTagSF{"all","pass","fail"};
    const int nsrc = 6;
    std::vector<float> nominalWeights;
@@ -4249,6 +4264,8 @@ public :
    static const std::map<TString, std::tuple<int, int, const double*>> varsSys;
    static const std::map<TString, std::tuple<int, int, const double*>> varsFullSys;
    static const std::map<TString, std::tuple<int, int, const double*>> varsTopTagSF;
+   static const std::map<TString, std::tuple<int, int, const double*>> varsleptonEff;
+   static const std::map<TString, std::tuple<int, int, const double*,int, const double*>> vars2DleptonEff;
    TH2F*  btagEff_b_H;
    TH2F*  btagEff_c_H;
    TH2F*  btagEff_udsg_H;
@@ -4295,7 +4312,10 @@ public :
 
 
    TH1F*  Sf_topTagEff_mu_H;
-   TH1F*  Sf_topTagEff_ele_H;   
+   TH1F*  Sf_topTagEff_ele_H;  
+   TH1F*  Sf_muTrigger_H;
+   TH1F*  Sf_muDxydz_H;
+   TH1F*  Sf_eleIso_H; 
    string rochesterFile;
    string btagFile;
    string eleSF;
@@ -4341,6 +4361,7 @@ public :
   std::vector<Z_candidate*> *Z_FP;
   std::vector<jet_candidate*> *selectedJets;
   std::vector<jet_candidate*> *selectedJets08;
+  std::vector<jet_candidate*> *selectedJets08All;
   std::vector<TLorentzVector*> *topObjects;
   std::vector<std::vector<jet_candidate*>> *JECsysUp;
   std::vector<std::vector<jet_candidate*>> *JECsysDown;

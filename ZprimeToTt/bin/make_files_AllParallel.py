@@ -188,24 +188,37 @@ def f(Dirs):
                 badFiles.append(filename)
                 continue
             nfiles+=1
-            total_size += os.path.getsize(filename)           
+            total_size += os.path.getsize(filename)          
+            evtTree = fi.Get('Events')
+            if not evtTree or evtTree.GetEntries() == 0:
+                print("Skipping file with no events:", filename)
+                badFiles.append(filename)
+                fi.Close()
+                continue
+
             if 'data_' not in filename: 
                 tree_meta = fi.Get('Runs')
                 genEventCount = 0
                 genEventSumw = 0
-                evtTree = fi.Get('Events')
                 evtTree.SetBranchStatus("*", 0)
                 evtTree.SetBranchStatus("genWeight", 1)
                 evtTree.SetBranchStatus("LHEWeight_originalXWGTUP", 1)
                 genWeight0=1
                 for entry in evtTree:
                     genWeight0=abs(evtTree.genWeight)
-                    break
+                    if abs(genWeight0)!=abs(evtTree.LHEWeight_originalXWGTUP):
+                        print(filename,genWeight0,evtTree.LHEWeight_originalXWGTUP,"----)-----);;)))")
+                    if genWeight0!=0:
+                        break
+                    else:
+                        print(filename, entry, "Gen Weight 0 ")
                 for i in range( tree_meta.GetEntries() ):
                     tree_meta.GetEntry(i)
                     genEventCount += tree_meta.genEventCount
                     genEventSumw += tree_meta.genEventSumw
                     nRuns +=1
+                if genWeight0==0:
+                    print (filename," has gen weight equal to zero !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
                 neventsweight += genEventCount
                 neventsweightSumw += genEventSumw/genWeight0
                 if "PU" in n:
@@ -256,6 +269,18 @@ if __name__ == '__main__':
     'ST_tWto2L2Nu':'87.9*0.5*0.3272*0.3272',
     'ST_sChannelTbar':'4.245*0.3272',
     'ST_sChannelT':'6.828*0.3272',
+    "DY_DYto2E2JetsMLL50amcatnlo":'2124.08',
+    "DY_DYto2Mu2JetsMLL50amcatnlo":'2124.08',
+    "DY_DYto2Tau2JetsMLL50amcatnlo":'2124.08',
+    "DY_DYto2E2JetsMLL10to50amcatnlo":'6660',
+    "DY_DYto2Mu2JetsMLL10to50amcatnlo":'6660',
+    "DY_DYto2Tau2JetsMLL10to50amcatnlo":'6660',
+    "DY_DYto2E4JetsMLL50" :'2124.08',
+    "DY_DYto2Mu4JetsMLL50" :'2124.08', 
+    "DY_DYto2Tau4JetsMLL50" :'2124.08', 
+    "DY_DYto2E4JetsMLL10to50" :'6660', 
+    "DY_DYto2Mu4JetsMLL10to50" :'6660',
+    "DY_DYto2Tau4JetsMLL10to50" :'6660',
     "DY_DYto2EMLL10to50" :'6744',   
     "DY_DYto2EMLL50to120"  :'2219',
     "DY_DYto2EMLL120to200"  :'21.56',
@@ -313,6 +338,16 @@ if __name__ == '__main__':
     'Gamma_DYGto2LGMLL50':'190.7',
     'Gamma_DYGto2LGMLL4to50':'142.3',
     'Gamma_TTG':'7.693',
+    'QCD_HT70to100':'58470000',
+    'QCD_HT100to200':'25310000',
+    'QCD_HT200to400':'1960000',
+    'QCD_HT400to600':'97400',
+    'QCD_HT600to800':'13560',
+    'QCD_HT800to1000':'3010',
+    'QCD_HT1000to1200':'890.3',
+    'QCD_HT1200to1500':'384.8',
+    'QCD_HT1500to2000':'127.3',
+    'QCD_HT2000':'26.26',
     'Signal':'0.01',
 
 #    '_tZq': '0.0942',
@@ -370,7 +405,8 @@ if __name__ == '__main__':
     text += '\n'
    
     dirSamples = OrderedDict([
-     ('RUN3samples','/cms/cephfs/data/store/user/rgoldouz/NanoAodPostProcessingUL/UL24/v1'),   
+     ('RUN3samples','/cms/cephfs/data/store/user/rgoldouz/NanoAodPostProcessingUL/UL24/v1'), 
+#     ('RUN3samples','/cms/cephfs/data/store/user/rgoldouz/NanoAodPostProcessingUL/UL24/test'),
 #    ('dataSamples3','/cms/cephfs/data/store/user/awightma/skims/data/NAOD_ULv9_new-lepMVA-v2/2016APV_eraB/v1'),
 #    ('dataSamples2','/cms/cephfs/data/store/user/awightma/skims/data/NAOD_ULv9_new-lepMVA-v2/2016APV/v1'),
 #    ('dataSamples1','/cms/cephfs/data/store/user/awightma/skims/data/NAOD_ULv9_new-lepMVA-v2/FullRun2/v3'),
@@ -402,7 +438,7 @@ if __name__ == '__main__':
     'UL2017': ['UL17' , '',"41.48",'2017'],
     'UL2018': ['UL18' , '',"59.83",'2018'],
     'NanoGen': ['UL17' , '',"41.48",'2017'],
-    'UL24': ['UL24' , '',"109",'2024'],
+    'UL24': ['UL24' , '',"109.95",'2024'],
     }
     
     Slist=[]
@@ -463,7 +499,7 @@ if __name__ == '__main__':
 #        print(f"You should remove these bad crab files and rerun again (be careful it is data file and could affect your lumi): {' '.join(rmFilesData)}")
 #        sys.exit(1)
 
-    res = Parallel(n_jobs=15)(delayed(f)(i) for i in newSlist)
+    res = Parallel(n_jobs=25)(delayed(f)(i) for i in newSlist)
     Address = [item[0] for item in res]
     Sumw = [item[1] for item in res]
     SumRuns = [item[2] for item in res]
@@ -496,59 +532,59 @@ if __name__ == '__main__':
             if S in key:
                 value[5]=xs
     
-    for key, value in MCSAMPLES.items():
-        if not ('BNV' in key or 'FCNC' in key):
-            value[9] = "1"
-            continue
-        isNanoGen=True
-#        value[10] = "1"
-        neventsweight = 0
-        neventsweightSumw = 0
-        value[8] = "1"
-        print (key)
-        print (value)
-        if len(value[0])==0:
-            print ('-----------------------------------!!!!!!>>>>sample ' + key + ' is deleted')
-            del MCSAMPLES[key]
-            continue
-        if len(value[0])>1:
-            print ('-----------------------------------!!!!!!>>>>sample ' + key + ' has more than one directory')        
-        files = os.listdir('/cms/cephfs/data/store/user/'+value[0][0])
-        for fname in files:
-            filename = '/cms/cephfs/data/store/user/'+value[0][0] + '/' + fname
-            try:
-                fi = ROOT.TFile.Open(filename)
-            except OSError:
-                print("Skipping corrupted file:", filename)
-                badFiles.append(filename)
-                continue
-            
-            if not fi or fi.IsZombie():
-                print("Skipping zombie file:", filename)
-                badFiles.append(filename)
-                continue
-
-            tree_meta = f.Get('Events')
-            if tree_meta.GetNbranches()>200:
-                isNanoGen=False
-            neventsweight +=  tree_meta.GetEntries()
-            neventsweightSumw +=  tree_meta.GetEntries()
-            tree_meta.Reset()
-            tree_meta.Delete()
-            f.Close()    
-        value[7] = str(neventsweight)
-        if isNanoGen:
-            value[10] = "1"    
-    Qscale={}
-    PDF={}
-    for key, value in MCSAMPLES.items():
-        if "data" in key:
-            continue 
-        print (key)
-        SWscale, SWpdf =  SumofWeight('/cms/cephfs/data/store/user/'+value[0][0])
-        PDF[key]=SWpdf
-        Qscale[key]=SWscale
-    makeJson(PDF,Qscale) 
+###    for key, value in MCSAMPLES.items():
+###        if not ('BNV' in key or 'FCNC' in key):
+###            value[9] = "1"
+###            continue
+###        isNanoGen=True
+####        value[10] = "1"
+###        neventsweight = 0
+###        neventsweightSumw = 0
+###        value[8] = "1"
+###        print (key)
+###        print (value)
+###        if len(value[0])==0:
+###            print ('-----------------------------------!!!!!!>>>>sample ' + key + ' is deleted')
+###            del MCSAMPLES[key]
+###            continue
+###        if len(value[0])>1:
+###            print ('-----------------------------------!!!!!!>>>>sample ' + key + ' has more than one directory')        
+###        files = os.listdir('/cms/cephfs/data/store/user/'+value[0][0])
+###        for fname in files:
+###            filename = '/cms/cephfs/data/store/user/'+value[0][0] + '/' + fname
+###            try:
+###                fi = ROOT.TFile.Open(filename)
+###            except OSError:
+###                print("Skipping corrupted file:", filename)
+###                badFiles.append(filename)
+###                continue
+###            
+###            if not fi or fi.IsZombie():
+###                print("Skipping zombie file:", filename)
+###                badFiles.append(filename)
+###                continue
+###
+###            tree_meta = f.Get('Events')
+###            if tree_meta.GetNbranches()>200:
+###                isNanoGen=False
+###            neventsweight +=  tree_meta.GetEntries()
+###            neventsweightSumw +=  tree_meta.GetEntries()
+###            tree_meta.Reset()
+###            tree_meta.Delete()
+###            f.Close()    
+###        value[7] = str(neventsweight)
+###        if isNanoGen:
+###            value[10] = "1"    
+###    Qscale={}
+###    PDF={}
+###    for key, value in MCSAMPLES.items():
+###        if "data" in key:
+###            continue 
+###        print (key)
+###        SWscale, SWpdf =  SumofWeight('/cms/cephfs/data/store/user/'+value[0][0])
+###        PDF[key]=SWpdf
+###        Qscale[key]=SWscale
+###    makeJson(PDF,Qscale) 
     text += 'UL17={'                
     #text += str(MCSAMPLES)
     text += '\n'

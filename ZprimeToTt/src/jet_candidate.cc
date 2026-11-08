@@ -34,8 +34,8 @@ int jet_candidate::isb(float btag_in , TString year){
 
 int jet_candidate::istop(float t, TString year){
   float topTagWP=0;
-  if(lepFlavor_==1) topTagWP=0.87;
-  if(lepFlavor_==10) topTagWP=0.65;
+  if(lepFlavor_==1) topTagWP=0.85;
+  if(lepFlavor_==10) topTagWP=0.86;
   int R = 0;
   if (t > topTagWP) R=1;
   return R;

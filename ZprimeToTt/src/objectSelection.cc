@@ -1,7 +1,38 @@
 #include "MyAnalysis.h"
 #include "Utils.h"
+#include "JecConfigReader.cpp"
+#include "JecApplication.cpp"
+#include "JvmApplication.cpp"
+#include "JvmConfigReader.cpp"
 
 void MyAnalysis::objectSelection(TString data,string year){
+  std::vector<std::pair<std::string, std::string>> dataYearsEras = {
+   {"2016Pre",  "Era2016PreAll"},
+   {"2016Post", "Era2016PostAll"},
+   {"2017", "Era2017All"},
+   {"2018", "Era2018All"},
+   {"2022Pre",  "Era2022PreAll"}, {"2022Post", "Era2022PostAll"},
+   {"2023Pre",  "Era2023PreAll"}, {"2023Post", "Era2023PostAll"},
+   {"2024", "Era2024All"},
+   {"2025", "Era2025All"},
+   {"2026", "Era2026All"}
+  };
+  std::string dataEra;
+  for (const auto& [dataYear, era] : dataYearsEras) {
+    if (dataYear == year) {
+	dataEra=era;    
+        break;
+    }
+  }  
+  // Global JEC config
+  JecConfigReader::JecConfig& cfg = JecConfigReader::JecConfig::defaultInstance();
+  // JEC applier
+  const bool print = false;
+  auto apAK4 = JecApplication::Applier::McAK4(cfg, year, print);
+  auto apAK8 = JecApplication::Applier::McAK8(cfg, year, print);
+  auto apDataAK4 = JecApplication::Applier::DataAK4(cfg, year,dataEra, print,run);
+  auto apDataAK8 = JecApplication::Applier::DataAK8(cfg, year,dataEra, print,run);    
+
   std::string yearPrompt=year;
   if (year == "2016preVFP"){
     bTagCutWpL=0.0508;
@@ -85,21 +116,21 @@ void MyAnalysis::objectSelection(TString data,string year){
   Z_FP = new std::vector<Z_candidate*>();
 // electron
   for (int l=0;l<nElectron;l++){
-    if(abs(Electron_eta[l]) > 2.4 || (abs(Electron_eta[l])> 1.4442 && (abs(Electron_eta[l])< 1.566))) continue;
-    if(Electron_mvaNoIso_WP90[l] && Electron_pt[l]>30) selectedNonIsoLeptons->push_back(new lepton_candidate(Electron_pt[l],Electron_eta[l],Electron_phi[l],Electron_charge[l],l,1, Electron_pdgId[l]));
+    if(abs(Electron_eta[l]) > 2.5 || (abs(Electron_eta[l])> 1.4442 && (abs(Electron_eta[l])< 1.566))) continue;
+    if(Electron_mvaNoIso_WP90[l] && Electron_pt[l]>50) selectedNonIsoLeptons->push_back(new lepton_candidate(Electron_pt[l],Electron_eta[l],Electron_phi[l],Electron_charge[l],l,1, Electron_pdgId[l]));
 //    if(Electron_mvaNoIso_WP90[l] && Electron_pfRelIso03_all[l]<0.0388+0.535/Electron_pt[l] && Electron_pt[l]>30) selectedIsoLeptons->push_back(new lepton_candidate(Electron_pt[l],Electron_eta[l],Electron_phi[l],Electron_charge[l],l,1, Electron_pdgId[l]));
-    if(Electron_mvaNoIso_WP90[l] && Electron_miniPFRelIso_all[l] < 0.2 && Electron_pt[l]>30) selectedIsoLeptons->push_back(new lepton_candidate(Electron_pt[l],Electron_eta[l],Electron_phi[l],Electron_charge[l],l,1, Electron_pdgId[l]));
+    if(Electron_mvaNoIso_WP90[l] && Electron_miniPFRelIso_all[l] < 0.2 && Electron_pt[l]>50) selectedIsoLeptons->push_back(new lepton_candidate(Electron_pt[l],Electron_eta[l],Electron_phi[l],Electron_charge[l],l,1, Electron_pdgId[l]));
     jetlepfail = false;
     for (int k=0;k<nJet;k++){
       if(abs(Jet_eta[k]) < 2.4 && Jet_pt[k]>15){
         if(deltaR(Electron_eta[l],Electron_phi[l],Jet_eta[k],Jet_phi[k]) < 0.4 ) jetlepfail=true;
       }
     }
-    if(Electron_mvaNoIso_WP90[l] && Electron_pt[l]>30 && (Electron_jetPtRelv2[l] > 15 || !jetlepfail)) selectedOldIsoLeptons->push_back(new lepton_candidate(Electron_pt[l],Electron_eta[l],Electron_phi[l],Electron_charge[l],l,1, Electron_pdgId[l]));
+    if(Electron_mvaNoIso_WP90[l] && Electron_pt[l]>50 && (Electron_jetPtRelv2[l] > 15 || !jetlepfail)) selectedOldIsoLeptons->push_back(new lepton_candidate(Electron_pt[l],Electron_eta[l],Electron_phi[l],Electron_charge[l],l,1, Electron_pdgId[l]));
 //    if(looseElectron(l) && tightElectron(l) && Electron_pt[l] >20){
 //      selectedIsoLeptons->push_back(new lepton_candidate(Electron_pt[l],Electron_eta[l],Electron_phi[l],Electron_charge[l],l,1, Electron_pdgId[l]));
 //      if (data == "mc"  && Electron_pt[l]>10){
-        if(Electron_mvaNoIso_WP90[l] && Electron_pt[l]>30 && Electron_pt[l]<75) {
+        if(Electron_mvaNoIso_WP90[l] && Electron_pt[l]>50 && Electron_pt[l]<75) {
           nominalWeights[getVecPos(sys,"eleRecoId")] = nominalWeights[getVecPos(sys,"eleRecoId")] * csetEleIdReco->evaluate({yearPrompt, "sf", "Reco20to75", Electron_eta[l],Electron_pt[l]}) * csetEleIdReco->evaluate({yearPrompt, "sf", "wp90noiso", Electron_eta[l],Electron_pt[l]});        }
 	if(Electron_mvaNoIso_WP90[l] && Electron_pt[l]>75) {
           nominalWeights[getVecPos(sys,"eleRecoId")] = nominalWeights[getVecPos(sys,"eleRecoId")] * csetEleIdReco->evaluate({yearPrompt, "sf", "RecoAbove75", Electron_eta[l],Electron_pt[l]}) * csetEleIdReco->evaluate({yearPrompt, "sf", "wp90noiso", Electron_eta[l],Electron_pt[l]});
@@ -137,6 +168,7 @@ void MyAnalysis::objectSelection(TString data,string year){
 //  sysDownWeights[getVecPos(sys,"eleRecoIdIso")] = nominalWeights[getVecPos(sys,"eleRecoIdIso")] * (1 - sqrt(pow(eReco-eRecoDown,2)+pow(eID1-eID1Down,2)+pow(eID2-eID2Down,2)+pow(eID3-eID3Down,2)));
 // Muon selection
   for (int l=0;l<nMuon;l++){
+    if(abs(Muon_dxy[l])>0.005 || abs(Muon_dz[l])>0.01) continue;  
     if(Muon_pt[l] > 50 && Muon_highPtId[l]>0 && abs(Muon_eta[l])<2.4) selectedNonIsoLeptons->push_back(new lepton_candidate(Muon_pt[l],Muon_eta[l],Muon_phi[l],Muon_charge[l],l,10, Muon_pdgId[l]));
     if(Muon_pt[l] > 50 && Muon_highPtId[l]>0 && abs(Muon_eta[l])<2.4 && Muon_tkIsoId[l]>=1) selectedIsoLeptons->push_back(new lepton_candidate(Muon_pt[l],Muon_eta[l],Muon_phi[l],Muon_charge[l],l,10, Muon_pdgId[l]));
     jetlepfail = false;
@@ -147,12 +179,10 @@ void MyAnalysis::objectSelection(TString data,string year){
     }
     if(Muon_pt[l] > 50 && Muon_highPtId[l]>0 && abs(Muon_eta[l])<2.4 && (Muon_jetPtRelv2[l] > 15 || !jetlepfail)) selectedOldIsoLeptons->push_back(new lepton_candidate(Muon_pt[l],Muon_eta[l],Muon_phi[l],Muon_charge[l],l,10, Muon_pdgId[l]));
 
+    // scale factors are only provided for pts>50 GeV
     if(Muon_pt[l] > 50 && Muon_highPtId[l]>0 && abs(Muon_eta[l])<2.4){
-      nominalWeights[getVecPos(sys,"muRecoId")] = nominalWeights[getVecPos(sys,"muRecoId")] * csetMuReco->evaluate({abs(Muon_eta[l]),  Muon_pt[l], "nominal"}) * csetMuId->evaluate({abs(Muon_eta[l]),  Muon_pt[l], "nominal"});
+      nominalWeights[getVecPos(sys,"muRecoId")] = nominalWeights[getVecPos(sys,"muRecoId")] * csetMuReco->evaluate({abs(Muon_eta[l]),  Muon_pt[l], "nominal"}) * csetMuId->evaluate({abs(Muon_eta[l]),  Muon_pt[l], "nominal"}) * scale_factor1D(Sf_muDxydz_H,Muon_eta[l],"central");
     }
-    if(Muon_pt[l] > 50 && Muon_highPtId[l]>0 && abs(Muon_eta[l])<2.4 && Muon_tkIsoId[l]>=1){
-      nominalWeights[getVecPos(sys,"muIso")] = nominalWeights[getVecPos(sys,"muIso")] * csetMuIso->evaluate({abs(Muon_eta[l]),  Muon_pt[l], "nominal"});
-    }      
 //    muPtSFRochester=1;
 //    if(data == "data" && Muon_pt[l]>20 && abs(Muon_eta[l])<2.4) muPtSFRochester = rc.kScaleDT(Muon_charge[l], Muon_pt[l],Muon_eta[l],Muon_phi[l], 0, 0);
 //    if (data == "mc" && Muon_pt[l]>20 && abs(Muon_eta[l])<2.4){
@@ -217,6 +247,8 @@ void MyAnalysis::objectSelection(TString data,string year){
 //****************************************************************************************************************************************************************
 //****************************************************************************************************************************************************************
 //fatjet
+    double jesFactorNom;
+    double jet_pt_jes;
     float cJER;
     float cJERUp;
     float cJERDown;
@@ -252,8 +284,8 @@ void MyAnalysis::objectSelection(TString data,string year){
     }  
 
     selectedJets08 = new std::vector<jet_candidate*>();
+    selectedJets08All = new std::vector<jet_candidate*>();
     for (int l = 0; l < nFatJet; ++l) {
-      cJER = cJERUp = cJERDown = 1.;
       // Jet eta and ID
       if (std::abs(FatJet_eta[l]) > 2.4 || !passAK4PuppiJetID(FatJet_neHEF[l], FatJet_neEmEF[l], FatJet_nConstituents[l],FatJet_chHEF[l], FatJet_chMultiplicity[l], FatJet_muEF[l],FatJet_chEmEF[l])) continue;
       // Jet vetomap
@@ -261,7 +293,39 @@ void MyAnalysis::objectSelection(TString data,string year){
         vetoMap = true;
         continue;
       }
-    
+      if (FatJet_pt[l] > 200. && FatJet_mass[l] > 20.)   selectedJets08All->push_back(new jet_candidate(
+          FatJet_pt[l], FatJet_eta[l], FatJet_phi[l], FatJet_mass[l],
+          0, year, 0, l, NtopPartons, 2, 0, FatJet_mass[l],
+          (FatJet_globalParT3_TopbWev[l] + FatJet_globalParT3_TopbWmv[l]) /
+          (FatJet_globalParT3_TopbWev[l] + FatJet_globalParT3_TopbWmv[l] +
+           FatJet_globalParT3_QCD[l]),
+          0));      
+      //only keep jets that have lepton inside      
+      jetlepfail=false;	    
+      for (int i=0;i<selectedNonIsoLeptons->size();i++){
+        if(deltaR((*selectedNonIsoLeptons)[i]->eta_,(*selectedNonIsoLeptons)[i]->phi_,FatJet_eta[l],FatJet_phi[l]) < 0.8 ) jetlepfail=true;
+      }
+      if(!jetlepfail) continue;	    
+    //apply the latest JES
+      JecApplication::JesInputs jesIn{
+          FatJet_pt[l],//jet_pt_nano,
+          FatJet_eta[l],//jet_eta,
+          FatJet_phi[l],//jet_phi,
+          FatJet_area[l],//jet_area,
+          Rho_fixedGridRhoFastjetAll,//rho,
+          FatJet_rawFactor[l] //jet_rawFactor
+      };
+      if(data == "mc"){
+        jesFactorNom = apAK8.jesFactorNominal(jesIn);
+        jet_pt_jes   = FatJet_pt[l] * jesFactorNom;
+      }
+      else{      
+        jesFactorNom = apDataAK8.jesFactorNominal(jesIn);
+        jet_pt_jes   = FatJet_pt[l] * jesFactorNom ;
+      }	
+      //cout <<FatJet_pt[l]<<"   Jet pt after Data JES nom = " << jet_pt_jes << "\n\n";
+
+      cJER = cJERUp = cJERDown = 1.;
       NtopPartons = 0;
       for (const auto& obj : *topObjects)
         if (deltaR(obj->Eta(), obj->Phi(), FatJet_eta[l], FatJet_phi[l]) < 0.8) ++NtopPartons;
@@ -270,18 +334,18 @@ void MyAnalysis::objectSelection(TString data,string year){
       regressedMass = FatJet_globalParT3_massCorrGeneric[l] * rawMass;
     
       if (data == "mc") {
-        jer_sf     = csetFatJetResSF->evaluate({FatJet_eta[l],  FatJet_pt[l]});
-        jer_sfUp   = csetFatJetResSFUnc->evaluate({FatJet_eta[l],  FatJet_pt[l]});
-        jer_sfDown = csetFatJetResSFUnc->evaluate({FatJet_eta[l],  FatJet_pt[l]});
-        jet_resolution = csetFatJetRes->evaluate({FatJet_eta[l],  FatJet_pt[l], Rho_fixedGridRhoFastjetAll}); 
+        jer_sf     = csetFatJetResSF->evaluate({FatJet_eta[l],  jet_pt_jes});
+        jer_sfUp   = csetFatJetResSFUnc->evaluate({FatJet_eta[l],  jet_pt_jes});
+        jer_sfDown = csetFatJetResSFUnc->evaluate({FatJet_eta[l],  jet_pt_jes});
+        jet_resolution = csetFatJetRes->evaluate({FatJet_eta[l],  jet_pt_jes, Rho_fixedGridRhoFastjetAll}); 
     
         const int gj = FatJet_genJetAK8Idx[l];
         const bool matched =
           gj >= 0 &&
           deltaR(FatJet_eta[l], FatJet_phi[l], GenJetAK8_eta[gj], GenJetAK8_phi[gj]) < 0.4 &&
-          std::abs(FatJet_pt[l] - GenJetAK8_pt[gj]) < 3 * jet_resolution * FatJet_pt[l];
+          std::abs(jet_pt_jes - GenJetAK8_pt[gj]) < 3 * jet_resolution * jet_pt_jes;
         if (matched) {
-          const double dPt = (FatJet_pt[l] - GenJetAK8_pt[gj]) / FatJet_pt[l];
+          const double dPt = (jet_pt_jes - GenJetAK8_pt[gj]) / jet_pt_jes;
           cJER     = 1. + (jer_sf     - 1.) * dPt;
           cJERUp   = 1. + (jer_sfUp   - 1.) * dPt;
           cJERDown = 1. + (jer_sfDown - 1.) * dPt;
@@ -294,9 +358,9 @@ void MyAnalysis::objectSelection(TString data,string year){
         }
       }
     
-      if (cJER * FatJet_pt[l] > 200. && regressedMass > 20.)
+      if (cJER * jet_pt_jes > 200. && regressedMass > 20.)
         selectedJets08->push_back(new jet_candidate(
-          cJER * FatJet_pt[l], FatJet_eta[l], FatJet_phi[l], regressedMass,
+          cJER * jet_pt_jes, FatJet_eta[l], FatJet_phi[l], regressedMass,
           0, year, 0, l, NtopPartons, 2, 0, regressedMass,
           (FatJet_globalParT3_TopbWev[l] + FatJet_globalParT3_TopbWmv[l]) /
           (FatJet_globalParT3_TopbWev[l] + FatJet_globalParT3_TopbWmv[l] +
@@ -364,6 +428,27 @@ void MyAnalysis::objectSelection(TString data,string year){
         if(deltaR((*selectedNonIsoLeptons)[i]->eta_,(*selectedNonIsoLeptons)[i]->phi_,Jet_eta[l],Jet_phi[l]) < 0.8 ) jetlepfail=true;
       }
       if(jetlepfail) continue;
+      jetlepfail = false;
+      for (int i=0;i<selectedJets08->size();i++){
+        if(deltaR((*selectedJets08)[i]->eta_,(*selectedJets08)[i]->phi_,Jet_eta[l],Jet_phi[l]) < 0.8 ) jetlepfail=true;
+      }
+      if(jetlepfail) continue;
+      JecApplication::JesInputs jesIn{
+          Jet_pt[l],//jet_pt_nano,
+          Jet_eta[l],//jet_eta,
+          Jet_phi[l],//jet_phi,
+          Jet_area[l],//jet_area,
+          Rho_fixedGridRhoFastjetAll,//rho,
+          Jet_rawFactor[l] //jet_rawFactor
+      };
+      if(data == "mc"){
+        jesFactorNom = apAK4.jesFactorNominal(jesIn);
+        jet_pt_jes   = Jet_pt[l] * jesFactorNom;
+      }
+      else{
+        jesFactorNom = apDataAK4.jesFactorNominal(jesIn);
+        jet_pt_jes   = Jet_pt[l] * jesFactorNom ;
+      }      
 //      if(data == "mc"){
 //        jer_sf=uncRes.getScaleFactor({{JME::Binning::JetEta, Jet_eta[l]}}, Variation::NOMINAL); 
 //        jer_sfUp=uncRes.getScaleFactor({{JME::Binning::JetEta, Jet_eta[l]}}, Variation::UP);
@@ -381,7 +466,7 @@ void MyAnalysis::objectSelection(TString data,string year){
 //          cJERUp = 1. + rn * std::sqrt(max(jer_sfUp * jer_sfUp - 1.,0.));
 //          cJERDown = 1. +  rn * std::sqrt(max(jer_sfDown * jer_sfDown - 1.,0.));
 //        }
-      if(Jet_pt[l]>30) selectedJets->push_back(new jet_candidate(Jet_pt[l],Jet_eta[l],Jet_phi[l],Jet_mass[l],Jet_btagUParTAK4B[l], year,Jet_partonFlavour[l],l,0,0,0, 0, 0, 0));        
+      if(jet_pt_jes>30) selectedJets->push_back(new jet_candidate(jet_pt_jes,Jet_eta[l],Jet_phi[l],Jet_mass[l],Jet_btagUParTAK4B[l], year,Jet_partonFlavour[l],l,0,0,0, 0, 0, 0));        
 //        if(cJER*Jet_pt[l]>30 && !(Jet_puId[l]<1 && cJER*Jet_pt[l]<50))  selectedJets->push_back(new jet_candidate(cJER*Jet_pt[l],Jet_eta[l],Jet_phi[l],Jet_mass[l],Jet_btagDeepFlavB[l], year,Jet_partonFlavour[l]));
 //        if (cJERUp*Jet_pt[l]>30  && !(Jet_puId[l]<1 && cJERUp*Jet_pt[l]<50)) {
 //          (*JECsysUp)[nsrc].push_back(new jet_candidate(cJERUp*Jet_pt[l],Jet_eta[l],Jet_phi[l],Jet_mass[l],Jet_btagDeepFlavB[l], year,Jet_partonFlavour[l]));
@@ -601,10 +686,9 @@ void MyAnalysis::objectSelection(TString data,string year){
 
 //
 ////PU reweighting
-//    if(data == "mc"){
-//	    cout<<Pileup_nTrueInt<<endl;
-//      nominalWeights[getVecPos(sys,"pu")] = csetPu->evaluate({Pileup_nTrueInt, "nominal"});
-//    }	      
+    if(data == "mc"){
+      nominalWeights[getVecPos(sys,"pu")] = csetPu->evaluate({Pileup_nTrueInt, "nominal"});
+    }	      
 //    if (data == "mc" && year == "2016preVFP") {
 //      nominalWeights[getVecPos(sys,"pu")] = wPU.PU_2016preVFP(int(Pileup_nTrueInt),"nominal");
 //      sysUpWeights[getVecPos(sys,"pu")] = wPU.PU_2016preVFP(int(Pileup_nTrueInt),"up");
@@ -647,6 +731,23 @@ void MyAnalysis::objectSelection(TString data,string year){
       }
     }
   }
+
+  for (size_t l = 0; l < selectedJets08All->size(); ++l) {
+    auto *jet = (*selectedJets08All)[l];
+    if(jethasTopB(jet->eta_,jet->phi_)){
+      jet->bIndex_ = jet->indice_;
+      jet->selectedBIndex_ = l;
+    }
+    for (size_t i = 0; i < selectedNonIsoLeptons->size(); ++i) {
+      if(deltaR(jet->eta_, jet->phi_, (*selectedNonIsoLeptons)[i]->eta_, (*selectedNonIsoLeptons)[i]->phi_) < 0.8) {
+        jet->lepFlavor_ = (*selectedNonIsoLeptons)[i]->lep_;
+        jet->lepIndex_ = (*selectedNonIsoLeptons)[i]->indice_;
+        jet->selectedLepIndex_ = i;
+        break;
+      }
+    }
+  }
+
     // calculate the BDT output per jet and set it (default is zero)
   // please note that this part works only after training the final top BDT
   std::vector<Float_t> probs;
@@ -682,10 +783,13 @@ void MyAnalysis::objectSelection(TString data,string year){
     }
   }
   for (size_t l = 0; l < selectedJets08->size(); ++l) {
-    if(data == "data") continue;	  
+    if(data == "data") continue;	 
+    bool top=false; 
     auto *jet = (*selectedJets08)[l];
-    if(jet->lepFlavor_ == 1 && jet->istop(jet->topTagBDT_,year)) nominalWeights[getVecPos(sys,"topTagSF")] = nominalWeights[getVecPos(sys,"topTagSF")]*scale_factor1D(Sf_topTagEff_ele_H,jet->pt_,"central");
-    if(jet->lepFlavor_ == 10 && jet->istop(jet->topTagBDT_,year)) nominalWeights[getVecPos(sys,"topTagSF")] = nominalWeights[getVecPos(sys,"topTagSF")]*scale_factor1D(Sf_topTagEff_mu_H,jet->pt_,"central");
+    if(jet->lepFlavor_ == 1) top = isFromTop(Electron_genPartIdx[jet->lepIndex_]);
+    if(jet->lepFlavor_ == 10) top = isFromTop(Muon_genPartIdx[jet->lepIndex_]);
+    if(jet->lepFlavor_ == 1 && jet->istop(jet->topTagBDT_,year) && top) nominalWeights[getVecPos(sys,"topTagSF")] = nominalWeights[getVecPos(sys,"topTagSF")]*scale_factor1D(Sf_topTagEff_ele_H,jet->pt_,"central");
+    if(jet->lepFlavor_ == 10 && jet->istop(jet->topTagBDT_,year) && top) nominalWeights[getVecPos(sys,"topTagSF")] = nominalWeights[getVecPos(sys,"topTagSF")]*scale_factor1D(Sf_topTagEff_mu_H,jet->pt_,"central");
   }
 }
 
@@ -717,6 +821,13 @@ void MyAnalysis::objectSelectionEnd(){
    selectedJets08->clear();
    selectedJets08->shrink_to_fit();
    delete selectedJets08;
+
+   for (int l=0;l<selectedJets08All->size();l++){
+     delete (*selectedJets08All)[l];
+   }
+   selectedJets08All->clear();
+   selectedJets08All->shrink_to_fit();
+   delete selectedJets08All;
 
    for (int l=0;l<topObjects->size();l++){
      delete (*topObjects)[l];

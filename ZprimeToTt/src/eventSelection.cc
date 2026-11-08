@@ -28,7 +28,15 @@ float MyAnalysis::recoTT(TLorentzVector& recoTop1, TLorentzVector& recoTop2, con
         }
       }
     }
-  mass=(bjet1 + lep1 + bjet2 + lep2).M(); 
+  mass=(bjet1 + lep1 + bjet2 + lep2).M();
+  if(deltaR(lep1.Eta(),lep1.Phi(),bjet1.Eta(),bjet1.Phi())<deltaR(lep1.Eta(),lep1.Phi(),bjet2.Eta(),bjet2.Phi())){
+    top1 = lep1+bjet1;
+    top2 = lep2+bjet2;	    
+  }
+  else{
+    top1 = lep1+bjet2;
+    top2 = lep2+bjet1;
+  }    
   }
   //semi boosted
   else if(ntjet==1){

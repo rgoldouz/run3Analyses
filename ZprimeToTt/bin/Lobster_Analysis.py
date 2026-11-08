@@ -66,7 +66,7 @@ for key, value in SAMPLES.items():
     orgPath='/cms/cephfs/data/store/user/'+value[0][0]
     FPT=15
     cat = gs_resources
-    FPT = math.ceil(2.5 / float(value[11]))
+    FPT = math.ceil(2.0 / float(value[11]))
     if path.exists(mypath) and len(os.listdir(mypath))>0:
         continue
     nfiles = sum(os.path.isfile(os.path.join(orgPath, f))    for f in os.listdir(orgPath))

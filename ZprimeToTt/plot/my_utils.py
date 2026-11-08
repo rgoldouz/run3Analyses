@@ -19,8 +19,8 @@ TGaxis.SetMaxDigits(2)
 
 #year=['2016preVFP', '2016postVFP', '2017','2018']
 year=['2024']
-regions=["All", "2b0t","1b0t","0b0t","0b1t","1b1t","2b1t","2t"]
-regionsName=["All", "2b0t","1b0t","0b0t","0b1t","1b1t","2b1t","2t"]
+regions=["All", "AllLepIso","2b0t","1b0t","0b0t","0b1t","1b1t","2b1t","2t","1b1tMttG600","2tMttG600",]
+regionsName=["All","AllLepIso", "2b0t","1b0t","0b0t","0b1t","1b1t","2b1t","2t"]
 channels=["2l_eeInZ", "2l_mmInZ", "2l_eeOutZ", "2l_mmOutZ", "2l_em"]
 channelsFake=["2lssEE_LF", "2lssEE_FF", "2lssEM_LF", "2lssEM_FF","2lssMM_LF", "2lssMM_FF", "3lonZ_LLF", "3lonZ_LFF","3lonZ_FFF","3loffZhigh_LLF", "3loffZhigh_LFF","3loffZhigh_FFF", "3loffZlow_LLF", "3loffZlow_LFF","3loffZlow_FFF"]
 
@@ -45,12 +45,22 @@ variables_dict = {
     "MetPhi": "#Phi(MET)",
     "nVtx": "Number of vertices",
     "llMZw": "M(ll) [Z window]",
-    "t1Pt": "p_{T}(top jet candidate)",
-    "t1Eta": "#eta(top jet candidate)",
-    "t1mass": "M(top jet candidate)",
-    "t1ptlOptJ": "p_{T}(l) / p_{T}(top jet candidate)",
-    "t1prob": "BDT output (top jet candidate)",
+    "t1MuonPt": "p_{T}(top jet candidate with muon)",            
+    "t1MuonEta": "#eta(top jet candidate with muon)",            
+    "t1MuonMass": "M(top jet candidate with muon)",           
+    "t1MuonPtlOptJ": "p_{T}(l) / p_{T}(top jet candidate with muon)",        
+    "t1MuonProb": "BDT output (top jet candidatewith muon)",           
+    "t1MuonMuEF": "Muon energy fraction (top jet candidatewith muon)",           
+    "t1MuonDxy":"Muon dxy (top jet candidatewith muon)",
+    "t1MuonDz":"Muon dz (top jet candidatewith muon)",
+    "t1ElePt": "p_{T}(top jet candidate with electron)",              
+    "t1EleEta": "#eta(top jet candidate  with electron)",             
+    "t1EleMass": "M(top jet candidate with electron)",            
+    "t1ElePtlOptJ": "p_{T}(l) / p_{T}(top jet candidate  with electron)",         
+    "t1EleProb": "BDT output (top jet candidate  with electron)",            
+    "t1EleChEmEF": "ChEmEF fraction (top jet candidate  with electron)",          
     "ttM": "M(tt)",
+    "ttDY":"Dy(tt)",
     "t1llMZw": "M(ll) [Z window] (for top jet candidate)",
     "nVtxBeforePur": "Number of vertices before PU selection",
     "nVtxGoodBeforePur": "Number of good vertices before PU selection",
@@ -59,21 +69,14 @@ variables_dict = {
     "RhoFixedGridRhoFastjetAll": "Rho_fixedGridRhoFastjetAll",
     "njet08LowPu": "Number of AK8 jets (low PU)",
     "njet08HighPu": "Number of AK8 jets (high PU)",
-    "jet1PtLowPu": "p_{T}(leading jet) (low PU)",
-    "jet1PtHighPu": "p_{T}(leading jet) (high PU)",
-    "ntTagjet08": "Number of top-tagged AK8 jets",
+    "ntTagjet08": "Number of top-tagged AK8 jets"
 }
-
-variables=["lep1Pt","lep1Eta","lep1Phi","lep2Pt","lep2Eta","lep2Phi","llM","llPt","llDr","llDphi","jet1Pt","jet1Eta","jet1Phi","njet","nbjet","njet08","Met","MetPhi","nVtx","llMZw","t1Pt","t1Eta","t1mass","t1ptlOptJ","t1prob","ttM","t1llMZw","nVtxBeforePur","nVtxGoodBeforePur","RhoFixedGridRhoFastjetAllBeforePur", "nVtxGood","RhoFixedGridRhoFastjetAll","njet08LowPu","njet08HighPu","jet1PtLowPu","jet1PtHighPu","ntTagjet08"]
-#"lep3Pt","lep3Eta", "bJetPt", "bJetEta", "tH_topMass", "tH_HMass","tH_WtopMass", "tH_W1HMass","tH_W2HMass", "tH_HPt", "tH_HEta","tH_topPt", "tH_topEta", "tH_drWtopB",  "tH_drW1HW2H", "tZ_topMass", "tZ_ZMass", "tZ_WtopMass","tZ_ZPt","tZ_ZEta","tZ_topPt", "tZ_topEta", "MVATU","MVATC"]
-#variables=["lep1Pt","llM"]
-variablesName=["p_{T}(leading lepton)","#eta(leading lepton)","#Phi(leading lepton)","p_{T}(sub-leading lepton)","#eta(sub-leading lepton)","#Phi(sub-leading lepton)","M(ll)","p_{T}(ll)","#Delta R(ll)","#Delta #Phi(ll)","p_{T}(leading jet)","#eta(leading jet)","#Phi(leading jet)","Number of Ak4 jets","Number of b-tagged jets", "number of Ak8 jets","MET","#Phi(MET)","Number of vertices", "M(ll) [z window]","Pt (top jet candidate)","Eta (top jet candidate)","M (top jet candidate)","Pt(l)/Pt(top jet candidate)","BDT output (top jet candidate)","Pt(top jet candidate)","Mtt","nVtxBeforePur","nVtxGoodBeforePur","Rho_fixedGridRhoFastjetAllBeforePur", "nVtxGood","Rho_fixedGridRhoFastjetAll","njet08LowPu","njet08HighPu","jet1PtLowPu","jet1PtHighPu","ntTagjet08"]
 
 HistAddress = '/groups/mhildret/rgoldouz/run3Analyses/ZprimeToTt/hists/'
 
-Samples = ['data.root','Wjets.root','Diboson.root','ST.root','DY.root','ttbar2l.root','ttbar1l.root','ttbar0l.root','TTG.root','Signal_ZPrimeToTTM1000W1p.root','Signal_ZPrimeToTTM2000W1p.root']
+Samples = ['data.root','Wjets.root','Diboson.root','ST.root','DY.root','ttbar2l.root','ttbar1l.root','ttbar0l.root','TTX.root','Signal_ZPrimeToTTM1000W1p.root','Signal_ZPrimeToTTM2000W1p.root']
 SamplesNormErr = [0, 0.1, 0.06, 0.05, 0.1, 0.05, 0.05, 0.5, 0.15, 0.15, 0.15,0,0]
-SamplesName = ['Data','Wjets','Diboson','Single top','DY','t#bar{t} (2l)', 't#bar{t} (1l)', 't#bar{t} (0l)','tt#gamma','Z\' (m=1TeV)','Z\' (m=2TeV)']#
+SamplesName = ['Data','Wjets','Diboson','Single top','DY','t#bar{t} (2l)', 't#bar{t} (1l)', 't#bar{t} (0l)','ttX','Z\' (m=1TeV) [10pb]','Z\' (m=2TeV) [10pb]']#
 channelsSys=["2lss","2lssEE", "2lssEM","2lssMM", "3lonZ", "3loffZhigh"]
 sys = ["eleRecoIdIso","muRecoIdIso","triggerSF","pu","prefiring","bcTagSfCorr","LTagSfCorr","bcTagSfUnCorr","LTagSfUnCorr","JetPuID"]
 jetSys=["Jes","Jer"]
@@ -790,7 +793,7 @@ def SmoothingVariableBins(hist, merge, edges):
 
 def stackPlotsNoSys(hists, SignalHists, Fnames,FnamesS, folder='noSysPlots',ch = "channel", reg = "region", year='2016', var="sample", varname="v"):
     Blinded=False
-    if reg in ["1b1tM50","2tM50"]:
+    if reg in ["2t","1b1t"]:
         Blinded=True
 
     if not os.path.exists(folder):
@@ -837,7 +840,7 @@ def stackPlotsNoSys(hists, SignalHists, Fnames,FnamesS, folder='noSysPlots',ch =
     y_min=0.1
     y_max=1.6*dummy.GetMaximum()
     bin_max_x=0
-    if 'MVA' in var:
+    if 'ttM' in var:
         pad1.SetLogy(ROOT.kTRUE)
         y_min=0.1
         y_max=1000*dummy.GetMaximum()
@@ -862,7 +865,7 @@ def stackPlotsNoSys(hists, SignalHists, Fnames,FnamesS, folder='noSysPlots',ch =
         dummy.SetLineColor(0)
         dummy.SetFillColor(0)
     dummy.Draw("e")
-    if 'MVA' in var:
+    if 'ttM' in var:
         pad1.SetLogx(ROOT.kTRUE)
         dummy.GetXaxis().SetRangeUser(0.01, 2*math.ceil(xlimit))
 
@@ -877,7 +880,7 @@ def stackPlotsNoSys(hists, SignalHists, Fnames,FnamesS, folder='noSysPlots',ch =
     dummy.Draw("AXISSAMEY+")
     dummy.Draw("AXISSAMEX+")
 
-    Lumi = '109'
+    Lumi = '109.95'
     if (year == '2016preVFP'):
         Lumi = '19.52'
     if (year == '2016postVFP'):
@@ -962,7 +965,7 @@ def stackPlotsNoSys(hists, SignalHists, Fnames,FnamesS, folder='noSysPlots',ch =
         for b in range(dummy_ratio.GetNbinsX()):
             dummy_ratio.SetBinContent(b+1,100)
     dummy_ratio.Draw()
-    if 'MVA' in var:
+    if 'ttM' in var:
         pad2.SetLogx(ROOT.kTRUE)
         dummy_ratio.GetXaxis().SetRangeUser(0.01, 2*math.ceil(xlimit))
     canvas.Print(folder+'/'+year + '/' + ch +'/'+reg+'/'+var + ".png")
@@ -1018,7 +1021,7 @@ def comparePlot(hists, names, var="sample", varname="v"):
     pad1.SetLogy(False)
     pad1.cd()
 
-    legend = ROOT.TLegend(0.7, 0.6, 0.9, 0.88)
+    legend = ROOT.TLegend(0.35, 0.6, 0.7, 0.88)
     legend.SetBorderSize(0)
     legend.SetTextFont(42)
     legend.SetTextSize(0.025)
@@ -1048,7 +1051,7 @@ def comparePlot(hists, names, var="sample", varname="v"):
         #pad1.SetLogy(True)
         hists[0].SetTitle("")
         if hists[0].GetMaximum()<2:
-#            pad1.SetLogy(True)
+            pad1.SetLogy(True)
             hists[0].GetYaxis().SetRangeUser(1e-5, 1)
             for h in hists:
                 h.SetFillColor(0)
@@ -1086,6 +1089,9 @@ def comparePlot(hists, names, var="sample", varname="v"):
 
     del canvas
     gc.collect()
+
+
+
 
 def comparePlotWithRatio(hists, names, var="sample", varname="v"):
     canvas = ROOT.TCanvas("v", "v", 50, 50, 865, 780)
@@ -1125,9 +1131,8 @@ def comparePlotWithRatio(hists, names, var="sample", varname="v"):
         graph = hists[0].GetPaintedGraph()
         graph.SetTitle("")
         graph.GetXaxis().SetTitle(varname)
-        graph.GetYaxis().SetTitle("Efficiency")
         #graph.GetXaxis().SetLimits(0, 1)
-        graph.GetYaxis().SetRangeUser(0.2, 1.6)
+        graph.GetYaxis().SetRangeUser(0.7, 1.3)
 
     else:
         # Draw first histogram
@@ -1172,7 +1177,18 @@ def comparePlotWithRatio(hists, names, var="sample", varname="v"):
             CP.Divide(hists[0])
             CP.GetYaxis().SetRangeUser(0, 1.2)
             CP.Draw("P SAME")
-
+            CP.Draw("AXISSAMEY+")
+    else:
+        hists[0].Draw("AXISSAMEY+")
+        pad2.cd()
+        pEff = getScaleFactor(hists[0],hists[1]);
+        pEff.SetLineWidth(2)
+        pEff.SetLineColor(2)
+        pEff.Draw("E SAME")
+        pEff.SetTitle(names[0]+"/"+names[1])
+        pEff.GetYaxis().SetRangeUser(0.8, 1.2)
+        pEff.Draw("P SAME")
+        pEff.Draw("AXISSAMEY+")
 
 
     canvas.SaveAs(var + ".png")
@@ -1180,39 +1196,385 @@ def comparePlotWithRatio(hists, names, var="sample", varname="v"):
     del canvas
     gc.collect()
 
-#def comparePlot(hists, names, var="sample", varname="v"):
-#    canvas = ROOT.TCanvas("v","v",50,50,865,780)
-#    canvas.SetGrid();
-#    canvas.SetBottomMargin(0.17)
-#    canvas.cd()
-#    pad1=ROOT.TPad("pad1", "pad1", 0, 0.0, 1, 0.99 , 0)#used for the hist plot
-#    pad1.Draw()
-#    pad1.SetBottomMargin(0.1)
-#    pad1.SetLeftMargin(0.1)
-#    pad1.SetRightMargin(0.1)
-#    pad1.SetFillStyle(0)
-#    pad1.cd()
-#    pad1.SetLogx(ROOT.kFALSE)
-#    pad1.SetLogy(ROOT.kFALSE)
-#    pad1.SetLogy(ROOT.kTRUE)    
-#
-#    hists[0].GetYaxis().SetRangeUser(0.00001,1)
-#    hists[0].GetXaxis().SetRangeUser(0,1)    
-#    legend = ROOT.TLegend(0.3,0.55,0.7,0.88)
-#    legend.SetBorderSize(0)
-#    legend.SetTextFont(42)
-#    legend.SetTextSize(0.025)
-#    hists[0].SetTitle("")
-#    hists[0].GetYaxis().SetTitle('A.U.')
-#    hists[0].GetXaxis().SetTitle(varname)
-#    hists[0].Draw("HIST")
-#    for i in range(len(hists)):
-#        hists[i].Draw("HISTsame")
-#        hists[i].SetLineWidth(2)
-#        hists[i].SetLineColor(i+1)
-#        legend.AddEntry(hists[i],names[i],'L')
-#    legend.Draw("same")    
-#    hists[0].Draw("AXISSAMEY+")
-#    canvas.Print(var + ".png")
-#    del canvas
-#    gc.collect()        
+
+
+def get2DScaleFactorAndEfficiencies(h2_data_num, h2_data_den, h2_mc_num, h2_mc_den, name_prefix="eff2D"):
+    """
+    Calculates 2D efficiencies for Data and MC and generates a Scale Factor TH2D (Data / MC).
+    Safely handles weighted MC and avoids TEfficiency null-pointer issues.
+    """
+    # 1. Clone denominator TH2Ds to guarantee valid output histogram structures
+    h2_eff_data = h2_data_den.Clone(f"{name_prefix}_data")
+    h2_eff_data.Reset()
+    h2_eff_data.SetTitle("Data Efficiency")
+    h2_eff_data.SetDirectory(0)
+
+    h2_eff_mc = h2_mc_den.Clone(f"{name_prefix}_mc")
+    h2_eff_mc.Reset()
+    h2_eff_mc.SetTitle("MC Efficiency")
+    h2_eff_mc.SetDirectory(0)
+
+    h2_sf = h2_data_den.Clone(f"{name_prefix}_sf")
+    h2_sf.Reset()
+    h2_sf.SetTitle("Scale Factor (Data / MC)")
+    h2_sf.SetDirectory(0)
+
+    # 2. Safely initialize TEfficiency objects if inputs pass consistency checks
+    eff_data = ROOT.TEfficiency(h2_data_num, h2_data_den) if ROOT.TEfficiency.CheckConsistency(h2_data_num, h2_data_den) else None
+    eff_mc   = ROOT.TEfficiency(h2_mc_num, h2_mc_den)   if ROOT.TEfficiency.CheckConsistency(h2_mc_num, h2_mc_den)   else None
+
+    nbinsX = h2_sf.GetNbinsX()
+    nbinsY = h2_sf.GetNbinsY()
+
+    for ix in range(1, nbinsX + 1):
+        for iy in range(1, nbinsY + 1):
+            # --- Data Efficiency ---
+            if eff_data:
+                gbin = eff_data.GetGlobalBin(ix, iy)
+                data_eff = eff_data.GetEfficiency(gbin)
+                err_data = 0.5 * (eff_data.GetEfficiencyErrorLow(gbin) + eff_data.GetEfficiencyErrorUp(gbin))
+            else:
+                den = h2_data_den.GetBinContent(ix, iy)
+                num = h2_data_num.GetBinContent(ix, iy)
+                data_eff = num / den if den > 0 else 0.0
+                err_data = (data_eff * (1.0 - data_eff) / den)**0.5 if den > 0 and 0 <= data_eff <= 1 else 0.0
+
+            # --- MC Efficiency ---
+            if eff_mc:
+                gbin = eff_mc.GetGlobalBin(ix, iy)
+                mc_eff = eff_mc.GetEfficiency(gbin)
+                err_mc = 0.5 * (eff_mc.GetEfficiencyErrorLow(gbin) + eff_mc.GetEfficiencyErrorUp(gbin))
+            else:
+                # Fallback for weighted MC where TEfficiency fails
+                den = h2_mc_den.GetBinContent(ix, iy)
+                num = h2_mc_num.GetBinContent(ix, iy)
+                mc_eff = num / den if den > 0 else 0.0
+                err_num = h2_mc_num.GetBinError(ix, iy)
+                err_den = h2_mc_den.GetBinError(ix, iy)
+                err_mc = mc_eff * ((err_num / num)**2 + (err_den / den)**2)**0.5 if num > 0 and den > 0 else 0.0
+
+            # Set efficiency values
+            h2_eff_data.SetBinContent(ix, iy, data_eff)
+            h2_eff_data.SetBinError(ix, iy, err_data)
+
+            h2_eff_mc.SetBinContent(ix, iy, mc_eff)
+            h2_eff_mc.SetBinError(ix, iy, err_mc)
+
+            # --- Scale Factor ---
+            if mc_eff > 0 and data_eff > 0:
+                sf = data_eff / mc_eff
+                err_sf = sf * ((err_data / data_eff)**2 + (err_mc / mc_eff)**2)**0.5
+                h2_sf.SetBinContent(ix, iy, sf)
+                h2_sf.SetBinError(ix, iy, err_sf)
+
+    return h2_eff_data, h2_eff_mc, h2_sf
+
+def draw2DEfficiencyMaps(h2_data, h2_mc, h2_sf,
+                         x_title="p_{T} [GeV]", y_title="#eta",
+                         out_name="efficiency_2d_maps", text_format="4.2f"):
+    """
+    Draws a 3-panel canvas comparing Data Efficiency, MC Efficiency, and Scale Factor in 2D.
+    """
+    ROOT.gStyle.SetOptStat(0)
+    ROOT.gStyle.SetPaintTextFormat(text_format)
+    ROOT.gStyle.SetPalette(ROOT.kBird)  # Color palette (kBird, kViridis, or kTemperatureMap)
+
+    canvas = ROOT.TCanvas("c_2d_eff", "2D Efficiency and SF Maps", 1800, 550)
+    canvas.Divide(3, 1)
+
+    hists = [h2_data, h2_mc, h2_sf]
+    titles = ["Data Efficiency", "MC Efficiency", "Scale Factor (Data / MC)"]
+    z_ranges = [(0.5, 1.02), (0.5, 1.02), (0.8, 1.2)]  # Custom Z-axis limits for eff vs SF
+
+    for i in range(3):
+        pad = canvas.cd(i + 1)
+        pad.SetLeftMargin(0.14)
+        pad.SetRightMargin(0.16)  # Margin space for Z-axis colorbar
+        pad.SetBottomMargin(0.14)
+        pad.SetTopMargin(0.10)
+
+        h = hists[i]
+        h.SetTitle(titles[i])
+        h.GetXaxis().SetTitle(x_title)
+        h.GetYaxis().SetTitle(y_title)
+
+        # Axis label and title sizing
+        for axis in [h.GetXaxis(), h.GetYaxis(), h.GetZaxis()]:
+            axis.SetTitleSize(0.045)
+            axis.SetLabelSize(0.040)
+        h.GetYaxis().SetTitleOffset(1.2)
+        h.GetXaxis().SetTitleOffset(1.1)
+
+        # Set Z-axis range
+        zmin, zmax = z_ranges[i]
+        h.SetMinimum(zmin)
+        h.SetMaximum(zmax)
+
+        # "COLZ TEXT" prints heatmap colors with bin values overlaid
+        h.Draw("COLZ TEXT")
+
+    canvas.Update()
+    canvas.SaveAs(f"{out_name}.png")
+    canvas.SaveAs(f"{out_name}.pdf")
+    return canvas
+
+import ROOT
+
+def getValidHistogramAndBounds(eff_list):
+    """
+    Finds a non-default total histogram and determines the true X min/max bounds.
+    """
+    ref_hist = None
+    xmin, xmax = 0.0, 10.0
+
+    # 1. Try finding a populated, non-default [0, 10] histogram
+    for eff in eff_list:
+        h = eff.GetTotalHistogram()
+        if h and h.GetNbinsX() > 0:
+            h_xmin = h.GetXaxis().GetXmin()
+            h_xmax = h.GetXaxis().GetXmax()
+            if not (h_xmin == 0.0 and h_xmax == 10.0):
+                ref_hist = h
+                xmin, xmax = h_xmin, h_xmax
+                break
+
+    # 2. Fallback to point coordinates if all histograms use default [0, 10]
+    if ref_hist is None:
+        all_x = []
+        for eff in eff_list:
+            gr = eff.CreateGraph()
+            for i in range(gr.GetN()):
+                all_x.append(gr.GetPointX(i))
+        if all_x:
+            xmin, xmax = min(all_x), max(all_x)
+        ref_hist = eff_list[0].GetTotalHistogram()
+
+    return ref_hist, xmin, xmax
+
+
+import ROOT
+
+def makeSafeTEfficiency(h_pass, h_total, name="eff"):
+    """
+    Creates a ROOT.TEfficiency object safely by sanitizing all bins 
+    (including underflow bin 0 and overflow bin N+1).
+    """
+    h_pass_clean = h_pass.Clone(f"{name}_pass_clean")
+    h_total_clean = h_total.Clone(f"{name}_total_clean")
+
+    h_pass_clean.SetDirectory(0)
+    h_total_clean.SetDirectory(0)
+
+    # Ensure Sumw2 is enabled for weighted histograms
+    if h_pass_clean.GetSumw2N() == 0:
+        h_pass_clean.Sumw2()
+    if h_total_clean.GetSumw2N() == 0:
+        h_total_clean.Sumw2()
+
+    # Loop MUST include 0 (underflow) and n_bins + 1 (overflow)
+    n_bins = h_total_clean.GetNbinsX()
+    for i in range(0, n_bins + 2):
+        p = h_pass_clean.GetBinContent(i)
+        t = h_total_clean.GetBinContent(i)
+
+        # 1. Reset negative bin contents (common in background-subtracted data)
+        if p < 0:
+            p = 0.0
+            h_pass_clean.SetBinContent(i, 0.0)
+            h_pass_clean.SetBinError(i, 0.0)
+
+        if t <= 0:
+            h_pass_clean.SetBinContent(i, 0.0)
+            h_pass_clean.SetBinError(i, 0.0)
+            h_total_clean.SetBinContent(i, 0.0)
+            h_total_clean.SetBinError(i, 0.0)
+            continue
+
+        # 2. Clamp pass to total if p > t due to weighting or rounding
+        if p > t:
+            bin_name = "underflow" if i == 0 else ("overflow" if i == n_bins + 1 else f"bin {i}")
+            print(f"[FIX] {name} {bin_name}: pass ({p:.2f}) > total ({t:.2f}). Clamping pass to total.")
+            h_pass_clean.SetBinContent(i, t)
+
+    # 3. Verify consistency (including weighted check 'w')
+    if ROOT.TEfficiency.CheckConsistency(h_pass_clean, h_total_clean, "w"):
+        eff = ROOT.TEfficiency(h_pass_clean, h_total_clean)
+        eff.SetUseWeightedEvents()
+        return eff
+    elif ROOT.TEfficiency.CheckConsistency(h_pass_clean, h_total_clean):
+        eff = ROOT.TEfficiency(h_pass_clean, h_total_clean)
+        return eff
+    else:
+        # Fallback: force manual copy if strict validation still fails
+        print(f"[WARNING] Manual override applied for '{name}'.")
+        for i in range(0, n_bins + 2):
+            if h_pass_clean.GetBinContent(i) > h_total_clean.GetBinContent(i):
+                h_pass_clean.SetBinContent(i, h_total_clean.GetBinContent(i) * 0.999)
+        eff = ROOT.TEfficiency(h_pass_clean, h_total_clean)
+        eff.SetUseWeightedEvents()
+        return eff
+
+
+def getScaleFactor(effData, effMC, name="hSF"):
+    """Computes Scale Factor (Data / MC) using the valid reference histogram binning."""
+    # Pick whichever object has a valid binning histogram
+    total_hist = effData.GetTotalHistogram()
+    if total_hist.GetXaxis().GetXmin() == 0.0 and total_hist.GetXaxis().GetXmax() == 10.0:
+        total_hist = effMC.GetTotalHistogram()
+
+    nBins = total_hist.GetNbinsX()
+    hSF = total_hist.Clone(name)
+    hSF.Reset()
+    hSF.SetDirectory(0)
+
+    for i in range(1, nBins + 1):
+        data = effData.GetEfficiency(i)
+        mc = effMC.GetEfficiency(i)
+        if mc <= 0 or data <= 0:
+            hSF.SetBinContent(i, 0)
+            hSF.SetBinError(i, 0)
+            continue
+        sf = data / mc
+        errData = max(effData.GetEfficiencyErrorLow(i), effData.GetEfficiencyErrorUp(i))
+        errMC = max(effMC.GetEfficiencyErrorLow(i), effMC.GetEfficiencyErrorUp(i))
+        errSF = sf * ((errData / data)**2 + (errMC / mc)**2)**0.5
+
+        hSF.SetBinContent(i, sf)
+        hSF.SetBinError(i, errSF)
+    return hSF
+
+
+def drawEfficiencyPlot(eff_list, names, varname="v", out_name="efficiency_plot",
+                       y_min=0.0, y_max=1.1, sf_min=0.7, sf_max=1.1):
+
+    for name, eff in zip(names, eff_list):
+        print(f"[DEBUG] Dataset: {name}")
+        print(f"  - Total Histogram Entries: {eff.GetTotalHistogram().GetEntries()}")
+        gr_test = eff.CreateGraph()
+        print(f"  - TGraph Point Count: {gr_test.GetN()}")
+
+    # Retrieve true binning histogram and X limits dynamically
+    total_hist, xmin, xmax = getValidHistogramAndBounds(eff_list)
+
+    colors = [ROOT.kBlack, ROOT.kRed + 1, ROOT.kBlue + 1, ROOT.kGreen + 2, ROOT.kMagenta + 1]
+    markers = [20, 21, 22, 23, 33]
+
+    canvas = ROOT.TCanvas("c_eff", "Efficiency Canvas", 800, 800)
+
+    # Top Pad (70%)
+    pad1 = ROOT.TPad("pad1", "pad1", 0.0, 0.30, 1.0, 1.0)
+    pad1.SetBottomMargin(0.02)
+    pad1.SetTopMargin(0.08)
+    pad1.SetLeftMargin(0.14)
+    pad1.SetRightMargin(0.05)
+    pad1.SetGrid()
+    pad1.Draw()
+
+    # Bottom Pad (30%)
+    pad2 = ROOT.TPad("pad2", "pad2", 0.0, 0.0, 1.0, 0.30)
+    pad2.SetTopMargin(0.02)
+    pad2.SetBottomMargin(0.35)
+    pad2.SetLeftMargin(0.14)
+    pad2.SetRightMargin(0.05)
+    pad2.SetGrid()
+    pad2.Draw()
+
+    graphs = []
+    legend = ROOT.TLegend(0.65, 0.70, 0.90, 0.88)
+    legend.SetBorderSize(0)
+    legend.SetFillStyle(0)
+    legend.SetTextFont(43)
+    legend.SetTextSize(18)
+
+    for i, eff in enumerate(eff_list):
+        gr = eff.CreateGraph()
+        color = colors[i % len(colors)]
+        marker = markers[i % len(markers)]
+
+        gr.SetLineColor(color)
+        gr.SetLineWidth(2)
+        gr.SetMarkerColor(color)
+        gr.SetMarkerStyle(marker)
+        gr.SetMarkerSize(1.2)
+
+        graphs.append(gr)
+        legend.AddEntry(gr, names[i], "pe")
+
+    # --- Upper Pad Rendering ---
+    pad1.cd()
+
+    h_frame1 = total_hist.Clone("h_frame1")
+    h_frame1.Reset("ICESM")
+    h_frame1.SetTitle("")
+    h_frame1.SetMinimum(y_min)
+    h_frame1.SetMaximum(y_max)
+
+    h_frame1.GetYaxis().SetTitle("Efficiency")
+    h_frame1.GetYaxis().SetTitleFont(43)
+    h_frame1.GetYaxis().SetTitleSize(22)
+    h_frame1.GetYaxis().SetTitleOffset(1.6)
+    h_frame1.GetYaxis().SetLabelFont(43)
+    h_frame1.GetYaxis().SetLabelSize(18)
+
+    h_frame1.GetXaxis().SetLabelSize(0)
+    h_frame1.GetXaxis().SetTitleSize(0)
+
+    h_frame1.Draw()
+
+    for gr in graphs:
+        gr.Draw("PZ SAME")
+
+    legend.Draw()
+
+    # --- Lower Pad Rendering (Scale Factor) ---
+    pad2.cd()
+
+    hSF = getScaleFactor(eff_list[0], eff_list[1], "hSF")
+    hSF.SetTitle("")
+    hSF.SetLineColor(colors[0])
+    hSF.SetMarkerColor(colors[0])
+    hSF.SetMarkerStyle(20)
+    hSF.SetMarkerSize(1.0)
+    hSF.SetLineWidth(2)
+
+    hSF.GetYaxis().SetRangeUser(sf_min, sf_max)
+    hSF.GetXaxis().SetLimits(xmin, xmax)
+    hSF.GetXaxis().SetRangeUser(xmin, xmax)
+
+    sf_title = f"{names[0]} / {names[1]}" if len(names) >= 2 else "Scale Factor"
+    hSF.GetYaxis().SetTitle(sf_title)
+    hSF.GetYaxis().SetNdivisions(505)
+    hSF.GetYaxis().SetTitleFont(43)
+    hSF.GetYaxis().SetTitleSize(20)
+    hSF.GetYaxis().SetTitleOffset(1.6)
+    hSF.GetYaxis().SetLabelFont(43)
+    hSF.GetYaxis().SetLabelSize(18)
+
+    hSF.GetXaxis().SetTitle(varname)
+    hSF.GetXaxis().SetTitleFont(43)
+    hSF.GetXaxis().SetTitleSize(22)
+    hSF.GetXaxis().SetTitleOffset(3.2)
+    hSF.GetXaxis().SetLabelFont(43)
+    hSF.GetXaxis().SetLabelSize(18)
+
+    hSF.Draw("E0 P")
+
+    ref_line = ROOT.TLine(xmin, 1.0, xmax, 1.0)
+    ref_line.SetLineColor(ROOT.kGray + 2)
+    ref_line.SetLineStyle(2)
+    ref_line.SetLineWidth(2)
+    ref_line.Draw("SAME")
+
+    hSF.Draw("E0 P SAME")
+
+    pad1.Update()
+    pad2.Update()
+    canvas.Update()
+    canvas.SaveAs(f"{out_name}.png")
+    canvas.SaveAs(f"{out_name}.pdf")
+
+    canvas.h_frame1 = h_frame1
+    canvas.graphs = graphs
+    canvas.hSF = hSF
+    canvas.ref_line = ref_line
+    return canvas
