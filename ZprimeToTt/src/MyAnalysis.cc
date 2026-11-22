@@ -61,37 +61,6 @@ using namespace correction;
 using namespace std;
 
 
-bool isLastCopy(int statusFlags){
-    return statusFlags & (1 << 13);
-}
-void resetVecInt(std::vector<int> &K){
-  for (size_t i=0;i<K.size();++i){
-    K[i]=-1;
-  }
-}
-
-void resetVecIntofInt(std::vector<std::vector<int>> &K){
-  for (size_t i=0;i<K.size();++i){
-    for (size_t j=0;j<K[i].size();++j){
-      K[i][j]=-1;
-    }
-  }
-}
-
-void resetVecFloat(std::vector<float> &K){
-  for (size_t i=0;i<K.size();++i){
-    K[i]=0;
-  }
-}
-
-void resetVecFloatOfFloat(std::vector<std::vector<float>> &K){
-  for (size_t i=0;i<K.size();++i){
-    for (size_t j=0;j<K[i].size();++j){
-      K[i][j]=0;
-    }
-  }
-}
-
 
 int parseLine(char* line){
     // This assumes that a digit will be found and the line ends in " Kb".
@@ -146,7 +115,7 @@ bool ifSysNeeded(std::vector<lepton_candidate*> *lep, float cut){
 int countNonBjets(std::vector<jet_candidate*> *jet){
   int n=0;
   for (UInt_t l=0;l<jet->size();l++){
-    if(!(*jet)[l]->btag_) n++;
+    if(!(*jet)[l]->btagM_) n++;
   }
   return n;
 }
@@ -177,13 +146,14 @@ void MyAnalysis::Analyze(TString fname, TString data, TString dataset ,string ye
 
 void MyAnalysis::Loop(TString fname, TString data, TString dataset ,string year, TString Run, float xs, float lumi, float Nevent, int iseft, int nRuns, int onlyGen, float puFrac, MyAnalysis *Evt, Long64_t start, Long64_t end){
 //*** decide if you want to run with or without saving systematic uncertainty histograms
-  bool ifSys=false;
+  bool ifSys=true;
   bool ifTopTagSF=true;
   bool ifLeptonEff=true;
 //*** make the histograms and all needed information ready to start the analysis 
   initiateHists(data, year, ifSys);
-  if(ifTopTagSF) topTagSF_init();
+  if(ifTopTagSF) topTagEffAnalysis_init();
   if(ifLeptonEff) leptonEffAnalysis_init();
+  correction_init(year,data);
 //  genLevelAnalysis genAnalysis(Evt);
 
   TH1EFT  *crossSection = new TH1EFT("crossSection","crossSection",1,0,1);
@@ -294,16 +264,13 @@ void MyAnalysis::Loop(TString fname, TString data, TString dataset ,string year,
   bool offZhigh;
   float weight_Lumi;
   float weight_lep;
-  float weight_lepB;
+  float weight_lep_Final;
   float weight_EFT;
   int nAccept=0;
   float sumWeight=0;
   int nbjet;
   int ntjet;
-  int nbSubjet;
-  int nIsolOut;
   int nNonIsolIn;
-  int tTagIndex;
   float drll;
   float mll;
   float HTjets;
@@ -324,7 +291,7 @@ void MyAnalysis::Loop(TString fname, TString data, TString dataset ,string year,
   //in order to save systematic variations in one histogram, I use the TH1EFT feature and consider each EFT constant for knowing sum of event weights in each bin
   //for Dim number of WC, TH1EFT keep track of (Dim + 1) * (Dim + 2) / 2 constant. We use one constant for one uncertainty
   //number of systematic sources is 17 so 5 constant is enough
-  const int Dim = 3;  
+  const int Dim = 4;  
   const int N = (Dim + 1) * (Dim + 2) / 2;
   Float_t sysFitCoefficientsUp[N];
   Float_t sysFitCoefficientsDown[N];
@@ -342,7 +309,7 @@ void MyAnalysis::Loop(TString fname, TString data, TString dataset ,string year,
   
   // Fill all with zero
 
-  UInt_t nss=channels.size();
+  UInt_t nss=1;
   std::vector<int> reg(regions.size());
   std::vector<int> allCh(nss);
   std::vector<int> allChFA(1);
@@ -389,6 +356,8 @@ void MyAnalysis::Loop(TString fname, TString data, TString dataset ,string year,
   float MetCut=25;
   float muTriggeSF;
   float weight_topPt;
+  double jesFactorNom;
+  double jet_pt_jes;
   TLorentzVector top_tZFCNC, bt_tZFCNC, Wt_tZFCNC, lt_tZFCNC, nut_tZFCNC, Z_tZFCNC, lpZ_tZFCNC, lmZ_tZFCNC ;
   TLorentzVector hL_tHFCNC, hNu_tHFCNC, hU_tHFCNC, hD_tHFCNC, tNu_tHFCNC, tB_tHFCNC, tL_tHFCNC, met_tHFCNC;
   WCPoint *A = new WCPoint("EFTrwgt4_cpQM_1.0_cpt_1.0_ctA_1.0_ctZ_0.5_ctG_0.1_cQlM_1.0_cQe_1.0_ctl_1.0_cte_1.0_ctlS_1.0_ctlT_0.05_ctp_1.0");
@@ -546,16 +515,13 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
     weight_Lumi =1;
     if (data == "mc") weight_Lumi = (1000*xs*lumi)/Nevent;
     weight_lep =1;
-    weight_lepB =1;
+    weight_lep_Final =1;
 //##    weight_EFT =1;
     nbjet=0;
     ntjet=0;
-    nbSubjet=0;
-    nIsolOut=0;
     nNonIsolIn=0;
     DyInZPass  = false;
     MetPass = false;
-    tTagIndex = 0;
     lep0IntJet = false;
     lep1IntJet = false;
     fakeMu = false;
@@ -629,10 +595,17 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
      }
    }
 
-   if(ifLeptonEff && data == "mc") leptonEffAnalysis_analysis(data, dataset,  year, weight_Lumi * signnum_typical(LHEWeight_originalXWGTUP));
-   if(ifLeptonEff && data != "mc") leptonEffAnalysis_analysis(data, dataset,  year, 1);
 // MET Filters https://twiki.cern.ch/twiki/bin/view/CMS/MissingETOptionalFiltersRun2#Run_3_2024_data_and_MC_Recommend
-    objectSelection(data,year);
+////////////////////////////////////////OBJECT SELECTION//////////////////////////////////////////
+   //select your object candidates
+   correction_analysis(year, data);
+   objectSelection(data,year);
+ 
+   if(ifTopTagSF && data == "mc")  topTagEffAnalysis(data,dataset,year,weight_Lumi);
+   if(ifTopTagSF && data != "mc")  topTagEffAnalysis(data,dataset,year,1);
+
+   if(ifLeptonEff && data == "mc") leptonEffAnalysis_analysis(data, dataset,  year, weight_Lumi * signnum_typical(LHEWeight_originalXWGTUP));
+   if(ifLeptonEff && data != "mc") leptonEffAnalysis_analysis(data, dataset,  year, 1);    
 //**************Add more information to our Ak8 jets for using them later
     //First find if Ak8 jet includes any non isolated lepton
 //    for (size_t l = 0; l < selectedJets08->size(); ++l) {
@@ -762,19 +735,19 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
     for (int l=0;l<selectedJets->size();l++){
       if( abs((*selectedJets)[l]->flavor_) == 5){
         h2_BTaggingEff_Denom_b->Fill((*selectedJets)[l]->pt_, abs((*selectedJets)[l]->eta_));
-        if( (*selectedJets)[l]->btag_ ) {
+        if( (*selectedJets)[l]->btagM_ ) {
           h2_BTaggingEff_Num_b->Fill((*selectedJets)[l]->pt_, abs((*selectedJets)[l]->eta_));	   
 	}
       }
       if( abs((*selectedJets)[l]->flavor_) == 4){
         h2_BTaggingEff_Denom_c->Fill((*selectedJets)[l]->pt_, abs((*selectedJets)[l]->eta_));
-        if( (*selectedJets)[l]->btag_) {
+        if( (*selectedJets)[l]->btagM_) {
           h2_BTaggingEff_Num_c->Fill((*selectedJets)[l]->pt_, abs((*selectedJets)[l]->eta_));
         }
       }
       if( abs((*selectedJets)[l]->flavor_) != 4 && abs((*selectedJets)[l]->flavor_) != 5){
         h2_BTaggingEff_Denom_udsg->Fill((*selectedJets)[l]->pt_, abs((*selectedJets)[l]->eta_));
-        if( (*selectedJets)[l]->btag_) {
+        if( (*selectedJets)[l]->btagM_) {
           h2_BTaggingEff_Num_udsg->Fill((*selectedJets)[l]->pt_, abs((*selectedJets)[l]->eta_));
 	  }
       }
@@ -923,7 +896,7 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
 //##    for (UInt_t l=0;l<selectedJets->size();l++){
 //##    if (jetVetoMaps_H->GetBinContent(jetVetoMaps_H->GetXaxis()->FindBin((*selectedJets)[l]->eta_),jetVetoMaps_H->GetYaxis()->FindBin((*selectedJets)[l]->phi_))>0) jetVetoMap=true;
 //##      HTjets=HTjets+(*selectedJets)[l]->pt_;
-//##      if((*selectedJets)[l]->btag_) nbjetOut++;
+//##      if((*selectedJets)[l]->btagM_) nbjetOut++;
 //##    }
 //##    if(jetVetoMap) continue;
 //##
@@ -952,626 +925,205 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
 //##
 //    if (data == "mc") weight_Lumi = (1000*xs*lumi)/Nevent;
 
-//Event selection with lepton channel categorization
-    resetVecInt(reg);
-    resetVecInt(allCh);
-    DyInZPass  = false;
-
-    const lepton_candidate* lep0 = nullptr;
-    const lepton_candidate* lep1 = nullptr;
-    
-    lep0 = selectedNonIsoLeptons->at(0);
-    lep1 = selectedNonIsoLeptons->at(1);
-    drll = deltaR(lep0->eta_, lep0->phi_, lep1->eta_, lep1->phi_);
-    mll  = (lep0->p4_ + lep1->p4_).M();
-    sumCharge  = lep0->charge_ + lep1->charge_;
-    sumFlavour = lep0->lep_    + lep1->lep_;
-
-    if (drll<0.8 || mll<20 || lep0->pt_<55) {
-      objectSelectionEnd();
-      continue;	    
+  //initial weight  
+  if (data == "mc"){
+    weight_lep  = weight_Lumi *
+            signnum_typical(LHEWeight_originalXWGTUP) *
+            nominalWeights[getVecPos(sys,"pu")] *
+            nominalWeights[getVecPos(sys,"eleReco")] *
+            nominalWeights[getVecPos(sys,"eleId")] *
+            nominalWeights[getVecPos(sys,"muReco")] *
+            nominalWeights[getVecPos(sys,"muId")] *
+            nominalWeights[getVecPos(sys,"bcTagSfUnCorr")] *
+            nominalWeights[getVecPos(sys,"triggerSF")] *
+            nominalWeights[getVecPos(sys,"topTagSF")];
+  }    
+  ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+  ///////////////////////////////////////Nominal selection + filling histograms////////////////////////////////////////////////////////////////////////
+  ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////  
+  EventVars evNom;
+  bool passNom = classifyEvent(
+      *selectedNonIsoLeptons, *selectedJets, *selectedJets08,
+      MET_pt_corr, MET_phi_corr, year, reg, allCh, DyInZPass, evNom
+  );
+  if(passNom){
+    const lepton_candidate* lep0 = (*selectedNonIsoLeptons)[0];
+    const lepton_candidate* lep1 = (*selectedNonIsoLeptons)[1];	  
+    if (data == "mc"){ 
+      nominalWeights[getVecPos(sys,"triggerSF")] = getTriggerSF(lep0, lep1);	 
+      weight_lep_Final = weight_lep * nominalWeights[getVecPos(sys,"triggerSF")]; 
     }
-    const bool ee = (sumFlavour == 2);
-    const bool em = (sumFlavour == 11);
-    const bool mm = (sumFlavour == 20);
-    const bool inZWindow = (76. < mll && mll < 106.);
-    DyInZPass = (ee && inZWindow) || (mm && inZWindow) ||em;
-
-    if (ee) {
-      const char* ch = DyInZPass ? "2l_eeInZ" : "2l_eeOutZ";
-      allCh[getVecPos(channels, ch)] = getVecPos(channels, ch);
+    if (iseft) eft_fit = new WCFit(nWCnames, wc_names_lst, nEFTfitCoefficients, EFTfitCoefficients, weight_EFT);
+    else eft_fit = new WCFit(0,wc_names_lst,1, &genWeight, 1.0);
+      for(int j=0;j<regions.size();j++){   
+        wgt[0][j]=weight_lep_Final;
+        wcfit[0][j]= *eft_fit;
+     }
+     fillAllVars(evNom, vars, [&](int idx, float val) {
+       FillD3Hists(Hists, allCh, reg, idx, val, wgt, wcfit);
+     });
+     lep0Pt->Fill(lep0->pt_,weight_lep_Final);
+       if(selectedJets08->size()>0 && deltaR(lep0->eta_,lep0->phi_,(*selectedJets08)[0]->eta_,(*selectedJets08)[0]->phi_)>0.8 && deltaR(lep1->eta_,lep1->phi_,(*selectedJets08)[0]->eta_,(*selectedJets08)[0]->phi_)>0.8){
+         if(data=="mc" && Pileup_nTrueInt>29 && Pileup_nTrueInt<31) ak8JetPtPu30->Fill((*selectedJets08)[0]->pt_);
+         if(data=="mc" && Pileup_nTrueInt>39 && Pileup_nTrueInt<41) ak8JetPtPu40->Fill((*selectedJets08)[0]->pt_);
+         if(data=="mc" && Pileup_nTrueInt>49 && Pileup_nTrueInt<51) ak8JetPtPu50->Fill((*selectedJets08)[0]->pt_);
+         if(data=="mc" && Pileup_nTrueInt>59 && Pileup_nTrueInt<61) ak8JetPtPu60->Fill((*selectedJets08)[0]->pt_);
+       }
+      for(int j=0;j<regions.size();j++){
+        wgt[0][j]=weight_lep_Final/nominalWeights[getVecPos(sys,"pu")];
+        wcfit[0][j]= *eft_fit;
+       }
+       FillD3Hists(Hists, allCh, reg, vInd(vars,"nVtxBeforePur"), PV_npvs ,wgt, wcfit);
+       FillD3Hists(Hists, allCh, reg, vInd(vars,"nVtxGoodBeforePur"), PV_npvsGood ,wgt, wcfit);
+       FillD3Hists(Hists, allCh, reg, vInd(vars,"RhoFixedGridRhoFastjetAllBeforePur"), Rho_fixedGridRhoFastjetAll ,wgt, wcfit);
+     delete eft_fit;
+  ///////////////////////////////////////Fill the Up/Down histograms that effect weights////////////////////////////////////////////////////////////////////////
+     if (data == "mc"  && ifSys){
+       for (int i = 0, idx = 0; i <= Dim; ++i) {
+           for (int j = 0; j <= i; ++j, ++idx) {
+               sysFitCoefficientsUp[idx] = 0.0f; 
+               sysFitCoefficientsDown[idx] = 0.0f;
+           }
+       }
+       for (int i = 0, idx = 0; i <= DimTh; ++i) {
+           for (int j = 0; j <= i; ++j, ++idx) {
+               sysThFitCoefficients[idx] = 0.0f;
+           }
+       }
+  
+       for(int n=0;n<sys.size();++n){
+         if (std::find(sysNotWeight.begin(), sysNotWeight.end(), sys[n]) != sysNotWeight.end()) continue;
+         if (iseft) eft_fit = new WCFit(nWCnames, wc_names_lst, nEFTfitCoefficients, EFTfitCoefficients, weight_EFT*(sysUpWeights[n]/nominalWeights[n]));
+         else eft_fit = new WCFit(0,wc_names_lst,1, &genWeight, 1.0);
+         for(int j=0;j<regions.size();j++){
+           wgtSysUp[0][j]=wgt[0][j]*(sysUpWeights[n]/nominalWeights[n]);
+           wcfitSysUp[0][j]= *eft_fit;
+         }
+         fillAllVars(evNom, varsFullSys, [&](int idx, float val) {
+           FillD4Hists(HistsSysUp, allCh, reg, idx, val, wgtSysUp, wcfitSysUp, n);
+         });
+         sysFitCoefficientsUp[n]=wgt[0][0]*(sysUpWeights[n]/nominalWeights[n]);
+  
+         delete eft_fit;
+         if (iseft) eft_fit = new WCFit(nWCnames, wc_names_lst, nEFTfitCoefficients, EFTfitCoefficients, weight_EFT*(sysDownWeights[n]/nominalWeights[n]));
+         else eft_fit = new WCFit(0,wc_names_lst,1, &genWeight, 1.0);
+         for(int j=0;j<regions.size();j++){
+           wgtSysDown[0][j]=wgt[0][j]*(sysDownWeights[n]/nominalWeights[n]);
+           wcfitSysDown[0][j]= *eft_fit;
+         }
+         fillAllVars(evNom, varsFullSys, [&](int idx, float val) {
+           FillD4Hists(HistsSysDown, allCh, reg, idx, val, wgtSysDown, wcfitSysDown, n);
+         });
+         FillD4Hists(HistsSysDown, allCh, reg, vInd(varsFullSys,"ttM"), recoTT(recoTop1,recoTop2,lep0, lep1,ntjet,year) ,wgtSysDown, wcfitSysDown, n);
+         delete eft_fit;
+         sysFitCoefficientsDown[n]=wgt[0][0]*(sysDownWeights[n]/nominalWeights[n]);
+       }
+  //Theory uncertainty {RenUp, RenDown, FacUp, FacDown, IsrUp, IsrDown, FsrUp, FsrDown, PDF1, PDF2,..., PDF100}
+  //Qscale uncertainty
+  //##     if (iseft){
+  //##       sysThFitCoefficients[0]=wgt[0][myreg]*(LHEScaleWeight[6])*csetScale->evaluate({std::string(fname.Data()), 6});
+  //##       sysThFitCoefficients[1]=wgt[0][myreg]*(LHEScaleWeight[1])*csetScale->evaluate({std::string(fname.Data()), 1});
+  //##       sysThFitCoefficients[2]=wgt[0][myreg]*(LHEScaleWeight[4])*csetScale->evaluate({std::string(fname.Data()), 4});
+  //##       sysThFitCoefficients[3]=wgt[0][myreg]*(LHEScaleWeight[3])*csetScale->evaluate({std::string(fname.Data()), 3});
+  //##     }
+  //##     else{
+  //##       sysThFitCoefficients[0]=wgt[0][myreg]*(LHEScaleWeight[7])*csetScale->evaluate({std::string(fname.Data()), 7});
+  //##       sysThFitCoefficients[1]=wgt[0][myreg]*(LHEScaleWeight[1])*csetScale->evaluate({std::string(fname.Data()), 1});
+  //##       sysThFitCoefficients[2]=wgt[0][myreg]*(LHEScaleWeight[5])*csetScale->evaluate({std::string(fname.Data()), 5});
+  //##       sysThFitCoefficients[3]=wgt[0][myreg]*(LHEScaleWeight[3])*csetScale->evaluate({std::string(fname.Data()), 3});
+  //##     }       
+  //##//ISR/FSR uncertainty
+  //##     sysThFitCoefficients[4]=wgt[0][myreg]*(PSWeight[0]);
+  //##     sysThFitCoefficients[5]=wgt[0][myreg]*(PSWeight[2]);
+  //##     sysThFitCoefficients[6]=wgt[0][myreg]*(PSWeight[1]);
+  //##     sysThFitCoefficients[7]=wgt[0][myreg]*(PSWeight[3]);
+  //##//PDF uncertainty
+  //##     for (int n=0;n<100;++n){
+  //##       if(isnan(LHEPdfWeight[n]) || isinf(LHEPdfWeight[n])) continue;
+  //##       sysThFitCoefficients[n+8]= wgt[0][myreg]*LHEPdfWeight[n]*csetPDF->evaluate({std::string(fname.Data()), n});
+  //##     }
+  //##     eft_fit = new WCFit(DimTh, sysTh_std, NTh, sysThFitCoefficients, 1.0f);
+  //##//cout<<eft_fit->evalPoint("S1",1)<<" "<<eft_fit->evalPoint("S2",1)<<endl;
+  //##     if (myreg>=0){
+  //##       wcfit[0][myreg]= *eft_fit;
+  //##     }
+  //##     FillD3Hists(HistsTh, allCh, reg, vInd(varsFullSys,"MVATU"), MVAS_TU/MVAB_TU ,wgt, wcfit);
+  //##     FillD3Hists(HistsTh, allCh, reg, vInd(varsFullSys,"MVATC"), MVAS_TC/MVAB_TC ,wgt, wcfit);
+  //##     delete eft_fit;
+  //Fill uncluster MET
+  //##     if (iseft) eft_fit = new WCFit(nWCnames, wc_names_lst, nEFTfitCoefficients, EFTfitCoefficients, weight_EFT);
+  //##     else eft_fit = new WCFit(0,wc_names_lst,1, &genWeight, 1.0);
+  //##      auto itt = std::find(sys.begin(), sys.end(), "UnclustEn");
+  //##      int itum = std::distance(sys.begin(), itt);
+  //##      resetVecInt(reg);
+  //##      myreg = findRegion(selectedJets,  ch, chIso);
+  //##      if (myreg>=0){
+  //##        reg[myreg]=myreg;
+  //##        wgt[0][myreg]=weight_lepB;
+  //##        wcfit[0][myreg]= *eft_fit;
+  //##      }
+  //##      evaluateMVA(selectedJets, selectedIsoLeptons, Z_P, channels[ch],metUnclusMETUp , metUnclusMETPhiUp,  MVAS_TU, MVAB_TU, MVAS_TC, MVAB_TC);
+  //##      FillD4Hists(HistsSysUp, allCh, reg, vInd(varsFullSys,"MVATU"), MVAS_TU/MVAB_TU ,wgt, wcfit,itum);
+  //##      FillD4Hists(HistsSysUp, allCh, reg, vInd(varsFullSys,"MVATC"), MVAS_TC/MVAB_TC ,wgt, wcfit,itum);
+  //##      evaluateMVA(selectedJets, selectedIsoLeptons, Z_P, channels[ch],metUnclusMETDown , metUnclusMETPhiDown,  MVAS_TU, MVAB_TU, MVAS_TC, MVAB_TC);
+  //##      FillD4Hists(HistsSysDown, allCh, reg, vInd(varsFullSys,"MVATU"), MVAS_TU/MVAB_TU ,wgt, wcfit,itum);
+  //##      FillD4Hists(HistsSysDown, allCh, reg, vInd(varsFullSys,"MVATC"), MVAS_TC/MVAB_TC ,wgt, wcfit,itum);
     }
-    else if (mm) {
-      const char* ch = DyInZPass ? "2l_mmInZ" : "2l_mmOutZ";
-      allCh[getVecPos(channels, ch)] = getVecPos(channels, ch);
-    }
-    else if (em) {
-      allCh[getVecPos(channels, "2l_em")] = getVecPos(channels, "2l_em");
-    }
-
-//count number of b-tagged jets and isolated leptons outside the top tagged jets    
-  float tagProb = -1.f;
-  for (size_t j = 0; j < selectedJets08->size(); ++j) {
-      auto* jet = (*selectedJets08)[j];
-      if (jet->lepFlavor_ > 0 && jet->topTagBDT_>tagProb) {
-          tagProb = jet->topTagBDT_;
-          tTagIndex = j;
-      }
-  }
-
-  for(int i=0; i<selectedJets->size(); i++){
-      if(!(*selectedJets)[i]->btag_) continue;
-      nbjet++;
-  }
-
-  for(int i=0; i<selectedNonIsoLeptons->size(); i++){
-      bool isIso = (((*selectedNonIsoLeptons)[i]->lep_==1 &&  Electron_miniPFRelIso_all[(*selectedNonIsoLeptons)[i]->indice_] < 0.2)
-       || ((*selectedNonIsoLeptons)[i]->lep_==10 && Muon_tkIsoId[(*selectedNonIsoLeptons)[i]->indice_] >=1)
-      );
-      if(!isIso) continue;
-      bool insideTopJet = false;
-      for(int j=0; j<selectedJets08->size(); j++){
-	  auto* jet = (*selectedJets08)[j];    
-          if(!(jet->lepFlavor_ > 0 && jet->istop(jet->topTagBDT_,year))) continue;
-          if(deltaR((*selectedNonIsoLeptons)[i]->eta_, (*selectedNonIsoLeptons)[i]->phi_, jet->eta_, jet->phi_) < 0.8){
-              insideTopJet = true;
-              break;  
+  }   
+//##
+//Fill JES subsource histograms
+   if (data == "mc"  && ifSys){
+     for (int n=0;n<srcnames.size();++n){
+       auto itt = std::find(sys.begin(), sys.end(), sysJec[n]);
+       int it = std::distance(sys.begin(), itt);
+       passNom = classifyEvent(
+           *selectedNonIsoLeptons, (*JECsysUp)[n], (*JEC08sysUp)[n],
+           MET_pt_jesUp[n], MET_phi_jesUp[n], year, reg, allCh, DyInZPass, evNom
+       );
+       if(passNom){
+         const lepton_candidate* lep0 = (*selectedNonIsoLeptons)[0];
+         const lepton_candidate* lep1 = (*selectedNonIsoLeptons)[1];
+         if (data == "mc"){
+           nominalWeights[getVecPos(sys,"triggerSF")] = getTriggerSF(lep0, lep1);
+           weight_lep_Final = weight_lep * nominalWeights[getVecPos(sys,"triggerSF")];
+         }
+         if (iseft) eft_fit = new WCFit(nWCnames, wc_names_lst, nEFTfitCoefficients, EFTfitCoefficients, weight_EFT);
+         else eft_fit = new WCFit(0,wc_names_lst,1, &genWeight, 1.0);
+         for(int j=0;j<regions.size();j++){
+           wgt[0][j]=weight_lep_Final;
+           wcfit[0][j]= *eft_fit;
           }
-      }
-      if(!insideTopJet) nIsolOut++;
-  }
 
+         fillAllVars(evNom, varsFullSys, [&](int idx, float val) {
+           FillD4Hists(HistsSysUp, allCh, reg, idx, val, wgt, wcfit, it);
+         });
+       delete eft_fit;
+       }
+       passNom = classifyEvent(
+           *selectedNonIsoLeptons, (*JECsysDown)[n], (*JEC08sysDown)[n],
+           MET_pt_jesDown[n], MET_phi_jesDown[n], year, reg, allCh, DyInZPass, evNom
+       );	 
+       if(passNom){
+         const lepton_candidate* lep0 = (*selectedNonIsoLeptons)[0];
+         const lepton_candidate* lep1 = (*selectedNonIsoLeptons)[1];
+         if (data == "mc"){
+           nominalWeights[getVecPos(sys,"triggerSF")] = getTriggerSF(lep0, lep1);
+           weight_lep_Final = weight_lep * nominalWeights[getVecPos(sys,"triggerSF")];
+         }
+         if (iseft) eft_fit = new WCFit(nWCnames, wc_names_lst, nEFTfitCoefficients, EFTfitCoefficients, weight_EFT);
+         else eft_fit = new WCFit(0,wc_names_lst,1, &genWeight, 1.0);
+         for(int j=0;j<regions.size();j++){
+           wgt[0][j]=weight_lep_Final;
+           wcfit[0][j]= *eft_fit;
+          }
 
-  for(int i=0;i<selectedJets08->size();i++){
-    auto* jet = (*selectedJets08)[i];	 
-    if(jet->lepFlavor_ > 0 && jet->istop(jet->topTagBDT_,year)) {
-      ntjet++;
-      if(deltaR(lep0->eta_,lep0->phi_, (*selectedJets08)[i]->eta_, (*selectedJets08)[i]->phi_) < 0.8) lep0IntJet = true;
-      if(deltaR(lep1->eta_,lep1->phi_, (*selectedJets08)[i]->eta_, (*selectedJets08)[i]->phi_) < 0.8) lep1IntJet = true;
-    }  
-  }  
-
-  const jet_candidate* tjet = nullptr;
-  if(tagProb>0){
-    tjet = (*selectedJets08)[tTagIndex];
-    if(SubJet_btagUParTAK4B[FatJet_subJetIdx1[tjet->indice_]] > 0.1272) nbSubjet++;
-    if(SubJet_btagUParTAK4B[FatJet_subJetIdx2[tjet->indice_]] > 0.1272) nbSubjet++;
-  }
-
-  const bool lep0Iso =    (!lep0IntJet) &&    ((lep0->lep_ == 1  && Electron_miniPFRelIso_all[lep0->indice_] < 0.2) ||     (lep0->lep_ == 10 && Muon_tkIsoId[lep0->indice_] >= 1));
-  const bool lep1Iso =    (!lep1IntJet) &&    ((lep1->lep_ == 1  && Electron_miniPFRelIso_all[lep1->indice_] < 0.2) ||     (lep1->lep_ == 10 && Muon_tkIsoId[lep1->indice_] >= 1));
-  bool topMass=false;
-//  if(selectedJets08->size()>0 && (*selectedJets08)[tTagIndex]->mass_>50) topMass=true;
-
-  reg[getVecPos(regions,"All")]=getVecPos(regions,"All");
-  if(lep0Iso && lep1Iso) reg[getVecPos(regions,"AllLepIso")]=getVecPos(regions,"AllLepIso");  
-  if(ntjet==0 && nbjet==2 && lep0Iso && lep1Iso) reg[getVecPos(regions,"2b0t")]=getVecPos(regions,"2b0t"); 
-  if(ntjet==0 && nbjet==1 && lep0Iso && lep1Iso) reg[getVecPos(regions,"1b0t")]=getVecPos(regions,"1b0t");  
-  if(ntjet==0 && nbjet==0 && lep0Iso && lep1Iso) reg[getVecPos(regions,"0b0t")]=getVecPos(regions,"0b0t"); 
-  if(ntjet == 1 && nbjet == 0 && (lep0Iso || lep1Iso))   reg[getVecPos(regions, "0b1t")] = getVecPos(regions, "0b1t");
-  if(ntjet == 1 && nbjet == 1 && (lep0Iso || lep1Iso))   reg[getVecPos(regions, "1b1t")] = getVecPos(regions, "1b1t");
-  if(ntjet == 1 && nbjet == 1 && (lep0Iso || lep1Iso) && recoTT(recoTop1,recoTop2,lep0, lep1,ntjet,year)>600)   reg[getVecPos(regions, "1b1tMttG600")] = getVecPos(regions, "1b1tMttG600");
-  if(ntjet == 1 && nbjet == 2 && (lep0Iso || lep1Iso))   reg[getVecPos(regions, "2b1t")] = getVecPos(regions, "2b1t");
-  if(ntjet==2) reg[getVecPos(regions,"2t")]=getVecPos(regions,"2t");
-  if(ntjet==2 && recoTT(recoTop1,recoTop2,lep0, lep1,ntjet,year)>600) reg[getVecPos(regions,"2tMttG600")]=getVecPos(regions,"2tMttG600");
-    
- 
-  if(ntjet==0 && nbjet==2 && lep0Iso && lep1Iso) RECOmass0->Fill(recoTT(recoTop1,recoTop2,lep0, lep1,ntjet,year));
-  if(ntjet == 1 && nbjet == 1 && (lep0Iso || lep1Iso)) RECOmass1->Fill(recoTT(recoTop1,recoTop2,lep0, lep1,ntjet,year));
-  if( ntjet==2) RECOmass2->Fill(recoTT(recoTop1,recoTop2,lep0, lep1,ntjet,year));
-
-  if(ntjet==2) cutFlowFinal->Fill(0.5);
-
-  if(ntjet==2 && nLeptons==2) cutFlowFinal->Fill(3.5);
-
-
-  //trigger scale factor
-  if(lep0->lep_ + lep1->lep_ == 11) {
-    if(lep0->lep_==10) muTriggeSF=scale_factor1D(Sf_muTrigger_H,lep0->eta_,"central");	  
-    else muTriggeSF=scale_factor1D(Sf_muTrigger_H,lep1->eta_,"central");
-  }
-  if(lep0->lep_ + lep1->lep_ == 20){
-    muTriggeSF = 1- ((1-scale_factor1D(Sf_muTrigger_H,lep0->eta_,"central"))*(1-scale_factor1D(Sf_muTrigger_H,lep1->eta_,"central")));
-  }	    
-//  if(data == "mc"){
-//      nominalWeights[getVecPos(sys,"pu")] = pu_data->GetBinContent(pu_data->FindBin(Pileup_nTrueInt))/pu_mc_sum->GetBinContent(pu_mc_sum->FindBin(Pileup_nTrueInt));
-//      if(nominalWeights[getVecPos(sys,"pu")]>15) nominalWeights[getVecPos(sys,"pu")]=15;       
-//     if(nominalWeights[getVecPos(sys,"pu")]>15) cout<<Pileup_nTrueInt<<endl; 
-////       if (!std::isfinite(nominalWeights[getVecPos(sys,"pu")])) {
-////	       cout<<"::::::::::::::::::::::"<<Pileup_nTrueInt<<"**"<<pu_data->GetBinContent(pu_data->FindBin(Pileup_nTrueInt))<<"**"<<pu_mc_sum->GetBinContent(pu_mc_sum->FindBin(Pileup_nTrueInt))<<endl;}
-//      if(Pileup_nTrueInt>65) cout<<Pileup_nTrueInt<<":"<<nominalWeights[getVecPos(sys,"pu")]<<":"<<pu_data->GetBinContent(pu_data->FindBin(Pileup_nTrueInt))/pu_mc->GetBinContent(pu_mc->FindBin(Pileup_nTrueInt))<<endl;
-////      if(Pileup_nTrueInt>55) cout<<Pileup_nTrueInt<<":"<<pu_data->GetBinContent(Pileup_nTrueInt)<<":"<<pu_mc_sum->GetBinContent(Pileup_nTrueInt)<<":"<<pu_mc->GetBinContent(Pileup_nTrueInt)<<":"<<pu_mc_ext->GetBinContent(Pileup_nTrueInt)<<endl;
-//    }
-
-  if (data == "mc"){ 
-    nominalWeights[getVecPos(sys,"triggerSF")] = muTriggeSF;	  
-    weight_lep  = weight_Lumi * signnum_typical(LHEWeight_originalXWGTUP)*nominalWeights[getVecPos(sys,"pu")]*nominalWeights[getVecPos(sys,"eleRecoId")]*nominalWeights[getVecPos(sys,"muRecoId")]*nominalWeights[getVecPos(sys,"bcTagSfUnCorr")]*nominalWeights[getVecPos(sys,"triggerSF")];
-//    cout<<nominalWeights[getVecPos(sys,"topTagSF")]<<endl;
-  }
-  if (!std::isfinite(weight_lep) || abs(weight_lep)>100) {
-    std::cout <<"************** REZA ********************"<< weight_lep << std::endl;
-    cout<<"a "<<weight_Lumi<<" b "<<signnum_typical(LHEWeight_originalXWGTUP)<<" c "<<nominalWeights[getVecPos(sys,"pu")]<<" d "<<nominalWeights[getVecPos(sys,"eleRecoId")]<<" e "<<nominalWeights[getVecPos(sys,"muRecoId")]<<" f "<<nominalWeights[getVecPos(sys,"bcTagSfUnCorr")]<<" g "<<nominalWeights[getVecPos(sys,"triggerSF")]<<" h "<<nominalWeights[getVecPos(sys,"topTagSF")]<<endl;
-}
-
-  const double wSign    = signnum_typical(LHEWeight_originalXWGTUP);
-  const double wPU      = nominalWeights[getVecPos(sys,"pu")];
-  const double wEle     = nominalWeights[getVecPos(sys,"eleRecoId")];
-  const double wMu      = nominalWeights[getVecPos(sys,"muRecoId")];
-  const double wBtag    = nominalWeights[getVecPos(sys,"bcTagSfUnCorr")];
-  const double wTrigger = nominalWeights[getVecPos(sys,"triggerSF")];
-  
-  if (!std::isfinite(wSign) || !std::isfinite(wPU) ||
-      !std::isfinite(wEle) || !std::isfinite(wMu) ||
-      !std::isfinite(wBtag) || !std::isfinite(wTrigger)) {
-  
-      std::cout << "BAD COMPONENT :"
-                << " lumi="    << weight_Lumi
-                << " sign="    << wSign
-                << " pu="      << wPU
-                << " ele="     << wEle
-                << " mu="      << wMu
-                << " btag="    << wBtag
-                << " trigger=" << wTrigger
-                << std::endl;
-  }
-
-//////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//////////////////////////////////////////////////////////////////////////////////////////////////////////////////  
-  //find the top tagging rate  
-  bool lepFromTop = false;
-  bool ele = false;
-  bool matched = false;
-  bool DRlb = false;
-  bool liso=false;
-  
-  const auto checkLepton = [&](const lepton_candidate* lep, const jet_candidate* jet) {
-    if (deltaR(lep->eta_, lep->phi_, jet->eta_, jet->phi_) > 0.8) {
-      if(lep->lep_ == 1  && Electron_miniPFRelIso_all[lep->indice_] < 0.2) liso=true;
-      if(lep0->lep_ == 10 && Muon_tkIsoId[lep->indice_] >= 1) liso=true;
-      for(int i=0; i<selectedJets->size(); i++){
-        if(!(*selectedJets)[i]->btag_) continue;
-	if(deltaR(lep->eta_, lep->phi_, (*selectedJets)[i]->eta_, (*selectedJets)[i]->phi_) > 0.8 &&  deltaR(lep->eta_, lep->phi_, (*selectedJets)[i]->eta_, (*selectedJets)[i]->phi_)<1.6) DRlb = true;
-      }  
-      return;
-    }  
-    matched = true;
-    if (lep->lep_ == 1) {
-      ele = true;
-      if (data == "mc") lepFromTop = isFromTop(Electron_genPartIdx[lep->indice_]);
-    }
-    else if (lep->lep_ == 10) {
-      if (data == "mc") lepFromTop = isFromTop(Muon_genPartIdx[lep->indice_]);
-    }
-  };
-
-  for(int i=0;i<selectedJets08->size();i++){  
-    auto* jet = (*selectedJets08)[i];
-    lepFromTop = false;
-    ele = false;
-    matched = false;
-    DRlb = false;
-    liso=false;
-    checkLepton(lep0,jet);
-    checkLepton(lep1,jet);
-    if (!matched) continue;
-    int genIdx = FatJet_genJetAK8Idx[jet->indice_];
-    bool isBFlavour = genIdx >= 0 && abs(GenJetAK8_partonFlavour[genIdx]) == 5;
-    const bool isPromptB = data == "mc" && isBFlavour && lepFromTop;
-    int cat=getVecPos(catTopTagSF,  "lPnonb");
-    if(data == "mc" && isBFlavour && jet->bIndex_ >= 0 && lepFromTop) cat  = getVecPos(catTopTagSF,  "top");
-    if(data == "mc" && isBFlavour && jet->bIndex_ <0 && lepFromTop) cat  = getVecPos(catTopTagSF,  "lPb");
-    if(data == "mc" && isBFlavour && !lepFromTop) cat  = getVecPos(catTopTagSF,  "nonlPb");
-
-    if (allCh[getVecPos(channels, "2l_em")] >= 0 && nbjet == 0 && liso && selectedJets08->size()==1){
-        const char* channel = ele ? "E2l_em_1b" : "M2l_em_1b";
-        topTagSF_analysis(cat, getVecPos(channelsTopTagSF, channel), jet, weight_lep,year);
-//	topTagSF_analysis(cat, getVecPos(channelsTopTagSF, channel), jet, weight_lep,year);
-    }
-  }
-
-//////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-//##     weight_lepB = weight_lep* nominalWeights[getVecPos(sys,"bcTagSfUnCorr")];
-//##     weight_EFT = weight_Lumi* signnum_typical(LHEWeight_originalXWGTUP)*(1.0/LHEWeight_originalXWGTUP)*nominalWeights[getVecPos(sys,"eleRecoIdIso")]*nominalWeights[getVecPos(sys,"muRecoIdIso")]*nominalWeights[getVecPos(sys,"triggerSF")]*nominalWeights[getVecPos(sys,"pu")]*nominalWeights[getVecPos(sys,"prefiring")]*nominalWeights[getVecPos(sys,"bcTagSfUnCorr")]*nominalWeights[getVecPos(sys,"JetPuID")]*HemMcWeight;
-//##     if(abs(weight_lepB)>100){
-//##       cout<<"Warning: event weight too large ="<<weight_lepB<<endl;
-//##       continue;
-//##     }
-//##     if(fname.Contains("_WZTo3LNu")) weight_lepB = weight_lepB * DibosonCorr[selectedJets->size()];
-//##//cout<< weight_Lumi<<":"<<signnum_typical(LHEWeight_originalXWGTUP)<<":"<<(1.0/LHEWeight_originalXWGTUP)<<":"<<nominalWeights[getVecPos(sys,"eleRecoIdIso")]<<":"<<nominalWeights[getVecPos(sys,"muRecoIdIso")]<<":"<<nominalWeights[getVecPos(sys,"triggerSF")]<<":"<<nominalWeights[getVecPos(sys,"pu")]<<":"<<nominalWeights[getVecPos(sys,"prefiring")]<<":"<<nominalWeights[getVecPos(sys,"bcTagSfUnCorr")]<<":"<<nominalWeights[getVecPos(sys,"JetPuID")]<<endl;
-//##//  for (int n=0;n<sys.size();++n){
-//##//    if(std::isnan(nominalWeights[n]) || !std::isfinite(nominalWeights[n])) cout<<sys[n]<<" is nan/inf "<<nominalWeights[n]<<endl;
-//##//    if(std::isnan(nominalWeights[n]) || !std::isfinite(nominalWeights[n])) std::cerr<<sys[n]<<" is nan/inf "<<nominalWeights[n]<<std::endl;
-//##//    if(std::isnan(nominalWeights[n]) || !std::isfinite(nominalWeights[n])) std::cout <<sys[n]<<" is nan/inf "<<nominalWeights[n]<<std::flush;
-//##//  }
-//##
-//##   }
-//##   for (UInt_t i=0;i<selectedOldIsoLeptons->size();i++){
-//##     if ((*selectedOldIsoLeptons)[i]->lep_ == 1) fi = scale_factor(fr_ele_H, conept_TTH((*selectedOldIsoLeptons)[i]->indice_,11), abs((*selectedOldIsoLeptons)[i]->eta_),"central", true, false);
-//##     else fi =scale_factor(fr_mu_H, conept_TTH((*selectedOldIsoLeptons)[i]->indice_,13), abs((*selectedOldIsoLeptons)[i]->eta_),"central", true, false);
-//##     fakeRate=fakeRate*(fi/(1-fi));
-//##     if ((*selectedOldIsoLeptons)[i]->lep_ == 1) fi = scale_factor(fr_ele_H_up, conept_TTH((*selectedOldIsoLeptons)[i]->indice_,11), abs((*selectedOldIsoLeptons)[i]->eta_),"central", true, false);
-//##     else fi =scale_factor(fr_mu_H_up, conept_TTH((*selectedOldIsoLeptons)[i]->indice_,13), abs((*selectedOldIsoLeptons)[i]->eta_),"central", true, false);
-//##     sysUpWeightsFA[0]=sysUpWeightsFA[0]*(fi/(1-fi));
-//##     if ((*selectedOldIsoLeptons)[i]->lep_ == 1) fi = scale_factor(fr_ele_H_down, conept_TTH((*selectedOldIsoLeptons)[i]->indice_,11), abs((*selectedOldIsoLeptons)[i]->eta_),"central", true, false);
-//##     else fi =scale_factor(fr_mu_H_down, conept_TTH((*selectedOldIsoLeptons)[i]->indice_,13), abs((*selectedOldIsoLeptons)[i]->eta_),"central", true, false);
-//##     sysDownWeightsFA[0]=sysDownWeightsFA[0]*(fi/(1-fi));
-//##     if ((*selectedOldIsoLeptons)[i]->lep_ == 1) fi = scale_factor(fr_ele_H_ptUp, conept_TTH((*selectedOldIsoLeptons)[i]->indice_,11), abs((*selectedOldIsoLeptons)[i]->eta_),"central", true, false);
-//##     else fi =scale_factor(fr_mu_H_ptUp, conept_TTH((*selectedOldIsoLeptons)[i]->indice_,13), abs((*selectedOldIsoLeptons)[i]->eta_),"central", true, false);
-//##     sysUpWeightsFA[1]=sysUpWeightsFA[1]*(fi/(1-fi));
-//##     if ((*selectedOldIsoLeptons)[i]->lep_ == 1) fi = scale_factor(fr_ele_H_ptDown, conept_TTH((*selectedOldIsoLeptons)[i]->indice_,11), abs((*selectedOldIsoLeptons)[i]->eta_),"central", true, false);
-//##     else fi =scale_factor(fr_mu_H_ptDown, conept_TTH((*selectedOldIsoLeptons)[i]->indice_,13), abs((*selectedOldIsoLeptons)[i]->eta_),"central", true, false);
-//##     sysDownWeightsFA[1]=sysDownWeightsFA[1]*(fi/(1-fi));
-//##     if ((*selectedOldIsoLeptons)[i]->lep_ == 1) fi = scale_factor(fr_ele_H_etaUp, conept_TTH((*selectedOldIsoLeptons)[i]->indice_,11), abs((*selectedOldIsoLeptons)[i]->eta_),"central", true, false);
-//##     else fi =scale_factor(fr_mu_H_etaUp, conept_TTH((*selectedOldIsoLeptons)[i]->indice_,13), abs((*selectedOldIsoLeptons)[i]->eta_),"central", true, false);
-//##     sysUpWeightsFA[2]=sysUpWeightsFA[2]*(fi/(1-fi));
-//##     if ((*selectedOldIsoLeptons)[i]->lep_ == 1) fi = scale_factor(fr_ele_H_etaDown, conept_TTH((*selectedOldIsoLeptons)[i]->indice_,11), abs((*selectedOldIsoLeptons)[i]->eta_),"central", true, false);
-//##     else fi =scale_factor(fr_mu_H_etaDown, conept_TTH((*selectedOldIsoLeptons)[i]->indice_,13), abs((*selectedOldIsoLeptons)[i]->eta_),"central", true, false);
-//##     sysDownWeightsFA[2]=sysDownWeightsFA[2]*(fi/(1-fi));
-//##   }
-   if (iseft) eft_fit = new WCFit(nWCnames, wc_names_lst, nEFTfitCoefficients, EFTfitCoefficients, weight_EFT);
-   else eft_fit = new WCFit(0,wc_names_lst,1, &genWeight, 1.0);
-//##   resetVecInt(allChFA);
-//   if(chNonIso<30) allCh[0]=chNonIso;
-//##   if(chIso<30) allChFA[0]=chIso;
-//##   if(chOSppWeighted<30) allCh[1]=chOSppWeighted;
-//##   myreg = findRegion(selectedJets, ch, chIso);
-  for(int i=0;i<channels.size();i++){
-    for(int j=0;j<regions.size();j++){   
-      wgt[i][j]=weight_lep;
-      wcfit[i][j]= *eft_fit;
-   }
-  }
-//##   if(ch<30 && channels[ch].Contains("2lss") && myreg==-1) mll_SS_Zwindow_0jet->Fill( ((*selectedIsoLeptons)[0]->p4_ + (*selectedIsoLeptons)[1]->p4_).M(),weight_lepB);
-//##     evaluateMVA(selectedJets, selectedIsoLeptons, Z_P, channels[ch], PFMET_pt, PFMET_phi, MVAS_TU, MVAB_TU, MVAS_TC, MVAB_TC);
-     lep0Pt->Fill(lep0->pt_,weight_lep);
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"lep1Pt"), lep0->pt_ ,wgt, wcfit);
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"lep1Eta"), lep0->eta_ ,wgt, wcfit); 
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"lep1Phi"), lep0->phi_ ,wgt, wcfit); 
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"lep2Pt"), lep1->pt_ ,wgt, wcfit); 
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"lep2Eta"), lep1->eta_ ,wgt, wcfit); 
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"lep2Phi"), lep1->phi_ ,wgt, wcfit); 
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"llM"), (lep0->p4_ + lep1->p4_).M() ,wgt, wcfit); 
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"llPt"), (lep0->p4_ + lep1->p4_).Pt() ,wgt, wcfit); 
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"llDr"), deltaR(lep0->eta_,lep0->phi_,lep1->eta_,lep1->phi_) ,wgt, wcfit); 
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"llDphi"), abs(deltaPhi(lep0->phi_,lep1->phi_)) ,wgt, wcfit); 
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"njet"), selectedJets->size() ,wgt, wcfit); 
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"njet08"), selectedJets08->size() ,wgt, wcfit);
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"nbjet"), nbjet ,wgt, wcfit);
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"ntTagjet08"), ntjet ,wgt, wcfit);
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"Met"), PuppiMET_pt ,wgt, wcfit);
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"MetPhi"), PuppiMET_phi ,wgt, wcfit);
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"llMZw"), (lep0->p4_ + lep1->p4_).M() ,wgt, wcfit);
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"ttM"), recoTT(recoTop1,recoTop2,lep0, lep1,ntjet,year) ,wgt, wcfit);
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"ttDY"), abs(recoTop1.Rapidity()-recoTop2.Rapidity()) ,wgt, wcfit);
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"nVtx"), PV_npvs ,wgt, wcfit);
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"nVtxGood"), PV_npvsGood ,wgt, wcfit);
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"RhoFixedGridRhoFastjetAll"), Rho_fixedGridRhoFastjetAll ,wgt, wcfit);
-     if(PV_npvs<39) FillD3Hists(Hists, allCh, reg, vInd(vars,"njet08LowPu"), selectedJets08->size() ,wgt, wcfit);
-     else FillD3Hists(Hists, allCh, reg, vInd(vars,"njet08HighPu"), selectedJets08->size() ,wgt, wcfit);
-     if(selectedJets08->size()>0 && deltaR(lep0->eta_,lep0->phi_,(*selectedJets08)[0]->eta_,(*selectedJets08)[0]->phi_)>0.8 && deltaR(lep1->eta_,lep1->phi_,(*selectedJets08)[0]->eta_,(*selectedJets08)[0]->phi_)>0.8){
-       FillD3Hists(Hists, allCh, reg, vInd(vars,"jet1Pt"), (*selectedJets08)[0]->pt_ ,wgt, wcfit);
-       FillD3Hists(Hists, allCh, reg, vInd(vars,"jet1Eta"), (*selectedJets08)[0]->eta_ ,wgt, wcfit);
-       FillD3Hists(Hists, allCh, reg, vInd(vars,"jet1Phi"), (*selectedJets08)[0]->phi_ ,wgt, wcfit);
-       if(data=="mc" && Pileup_nTrueInt>29 && Pileup_nTrueInt<31) ak8JetPtPu30->Fill((*selectedJets08)[0]->pt_);
-       if(data=="mc" && Pileup_nTrueInt>39 && Pileup_nTrueInt<41) ak8JetPtPu40->Fill((*selectedJets08)[0]->pt_);
-       if(data=="mc" && Pileup_nTrueInt>49 && Pileup_nTrueInt<51) ak8JetPtPu50->Fill((*selectedJets08)[0]->pt_);
-       if(data=="mc" && Pileup_nTrueInt>59 && Pileup_nTrueInt<61) ak8JetPtPu60->Fill((*selectedJets08)[0]->pt_);
+         fillAllVars(evNom, varsFullSys, [&](int idx, float val) {
+           FillD4Hists(HistsSysDown, allCh, reg, idx, val, wgt, wcfit, it);
+         });	 
+         delete eft_fit;
+       }
      }
-     if(tagProb>0 && (*selectedJets08)[tTagIndex]->lepFlavor_==1){
-       FillD3Hists(Hists, allCh, reg, vInd(vars,"t1EleProb"), (*selectedJets08)[tTagIndex]->topTagBDT_  ,wgt, wcfit);
-       FillD3Hists(Hists, allCh, reg, vInd(vars,"t1EleMass"), (*selectedJets08)[tTagIndex]->mass_ ,wgt, wcfit);
-       FillD3Hists(Hists, allCh, reg, vInd(vars,"t1ElePt"), (*selectedJets08)[tTagIndex]->pt_, wgt, wcfit);
-       FillD3Hists(Hists, allCh, reg, vInd(vars,"t1EleEta"), (*selectedJets08)[tTagIndex]->eta_ , wgt, wcfit);
-       FillD3Hists(Hists, allCh, reg, vInd(vars,"t1ElePtlOptJ"), Electron_pt[(*selectedJets08)[tTagIndex]->lepIndex_]/(*selectedJets08)[tTagIndex]->pt_, wgt, wcfit);
-       FillD3Hists(Hists, allCh, reg, vInd(vars,"t1llMZw"), (lep0->p4_ + lep1->p4_).M() ,wgt, wcfit);
-       FillD3Hists(Hists, allCh, reg, vInd(vars,"t1EleChEmEF"),FatJet_chEmEF[(*selectedJets08)[tTagIndex]->indice_]  ,wgt, wcfit);
-     }  
-     if(tagProb>0 && (*selectedJets08)[tTagIndex]->lepFlavor_==10){
-       FillD3Hists(Hists, allCh, reg, vInd(vars,"t1MuonProb"), (*selectedJets08)[tTagIndex]->topTagBDT_  ,wgt, wcfit);
-       FillD3Hists(Hists, allCh, reg, vInd(vars,"t1MuonMass"), (*selectedJets08)[tTagIndex]->mass_ ,wgt, wcfit);
-       FillD3Hists(Hists, allCh, reg, vInd(vars,"t1MuonPt"), (*selectedJets08)[tTagIndex]->pt_, wgt, wcfit);
-       FillD3Hists(Hists, allCh, reg, vInd(vars,"t1MuonEta"), (*selectedJets08)[tTagIndex]->eta_ , wgt, wcfit);
-       FillD3Hists(Hists, allCh, reg, vInd(vars,"t1MuonPtlOptJ"), Muon_pt[(*selectedJets08)[tTagIndex]->lepIndex_]/(*selectedJets08)[tTagIndex]->pt_, wgt, wcfit);
-       FillD3Hists(Hists, allCh, reg, vInd(vars,"t1llMZw"), (lep0->p4_ + lep1->p4_).M() ,wgt, wcfit);
-       FillD3Hists(Hists, allCh, reg, vInd(vars,"t1MuonMuEF"), FatJet_muEF[(*selectedJets08)[tTagIndex]->indice_] ,wgt, wcfit);
-       FillD3Hists(Hists, allCh, reg, vInd(vars,"t1MuonDxy"), abs(Muon_dxy[(*selectedJets08)[tTagIndex]->lepIndex_]),wgt, wcfit);
-       FillD3Hists(Hists, allCh, reg, vInd(vars,"t1MuonDz"), abs(Muon_dz[(*selectedJets08)[tTagIndex]->lepIndex_]),wgt, wcfit);
-     }
-  for(int i=0;i<channels.size();i++){
-    for(int j=0;j<regions.size();j++){
-      wgt[i][j]=weight_lep/nominalWeights[getVecPos(sys,"pu")];
-      wcfit[i][j]= *eft_fit;
-   }
-  }
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"nVtxBeforePur"), PV_npvs ,wgt, wcfit);
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"nVtxGoodBeforePur"), PV_npvsGood ,wgt, wcfit);
-     FillD3Hists(Hists, allCh, reg, vInd(vars,"RhoFixedGridRhoFastjetAllBeforePur"), Rho_fixedGridRhoFastjetAll ,wgt, wcfit);
-//##  if(chIso<30){ 
-//##     evaluateMVA(selectedJets, selectedNonIsoLeptons, Z_FP, channelsFA[chIso], PFMET_pt, PFMET_phi, MVAS_TUFA, MVAB_TUFA, MVAS_TCFA, MVAB_TCFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"lep1Pt"), (*selectedNonIsoLeptons)[0]->pt_ ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"lep1Eta"), (*selectedNonIsoLeptons)[0]->eta_ ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"lep1Phi"), (*selectedNonIsoLeptons)[0]->phi_ ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"lep2Pt"), (*selectedNonIsoLeptons)[1]->pt_ ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"lep2Eta"), (*selectedNonIsoLeptons)[1]->eta_ ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"lep2Phi"), (*selectedNonIsoLeptons)[1]->phi_ ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"llM"), ((*selectedNonIsoLeptons)[0]->p4_ + (*selectedNonIsoLeptons)[1]->p4_).M() ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"llPt"), ((*selectedNonIsoLeptons)[0]->p4_ + (*selectedNonIsoLeptons)[1]->p4_).Pt() ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"llDr"), deltaR((*selectedNonIsoLeptons)[0]->eta_,(*selectedNonIsoLeptons)[0]->phi_,(*selectedNonIsoLeptons)[1]->eta_,(*selectedNonIsoLeptons)[1]->phi_) ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"llDphi"), abs(deltaPhi((*selectedNonIsoLeptons)[0]->phi_,(*selectedNonIsoLeptons)[1]->phi_)) ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"njet"), selectedJets->size() ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"nbjetOut"), nbjetOut ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"nNonBjet"), countNonBjets(selectedJets) ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"Met"), PFMET_pt ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"MetPhi"), PFMET_phi ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"nVtx"), PV_npvs ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"llMZw"), ((*selectedNonIsoLeptons)[0]->p4_ + (*selectedNonIsoLeptons)[1]->p4_).M() ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"MVATU"), MVAS_TUFA/MVAB_TUFA ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"MVATC"), MVAS_TCFA/MVAB_TCFA ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"lep3Pt"), MVA_lep3Pt,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"lep3Eta"), MVA_lep3Eta ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"bJetPt"), MVA_bJetPt ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"bJetEta"), MVA_bJetEta ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"tH_topMass"), MVA_tH_topMass ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"tH_HMass"), MVA_tH_HMass ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"tH_WtopMass"), MVA_tH_WtopMass ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"tH_W1HMass"), MVA_tH_W1HMass ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"tH_W2HMass"), MVA_tH_W2HMass ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"tH_HPt"), MVA_tH_HPt,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"tH_HEta"), MVA_tH_HEta,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"tH_topPt"),MVA_tH_topPt ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"tH_topEta"),MVA_tH_topEta ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"tH_drWtopB"), MVA_tH_drWtopB ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"tH_drW1HW2H"), MVA_tH_drW1HW2H ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"tZ_topMass"), MVA_tZ_topMass ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"tZ_ZMass"),MVA_tZ_ZMass ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"tZ_WtopMass"),MVA_tZ_WtopMass ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"tZ_ZPt"),MVA_tZ_ZPt ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"tZ_ZEta"),MVA_tZ_ZEta ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"tZ_topPt"), MVA_tZ_topPt ,wgtFA, wcfitFA);
-//##     FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"tZ_topEta"), MVA_tZ_topEta,wgtFA, wcfitFA);
-//##     if(selectedJets->size()>0){
-//##       FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"jet1Pt"), (*selectedJets)[0]->pt_ ,wgtFA, wcfitFA);
-//##       FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"jet1Eta"), (*selectedJets)[0]->eta_ ,wgtFA, wcfitFA);
-//##       FillD3Hists(HistsFA, allChFA, reg, vInd(varsFA,"jet1Phi"), (*selectedJets)[0]->phi_ ,wgtFA, wcfitFA);
-//##     }
-//##     //Fake sys 
-//##     if (myreg>=0){
-//##       for(int n=0;n<sysFA.size();++n){
-//##         wgtSysUp[0][myreg]=wgtFA[0][myreg]*(sysUpWeightsFA[n]/fakeRate);
-//##         wcfitSysUp[0][myreg]= *eft_fit;
-//##         FillD4Hists(HistsFAUp, allChFA, reg, vInd(varsFullSys,"MVATU"), MVAS_TUFA/MVAB_TUFA ,wgtSysUp, wcfitSysUp,n);
-//##         FillD4Hists(HistsFAUp, allChFA, reg, vInd(varsFullSys,"MVATC"), MVAS_TCFA/MVAB_TCFA ,wgtSysUp, wcfitSysUp,n);
-//##
-//##         wgtSysUp[0][myreg]=wgtFA[0][myreg]*(sysDownWeightsFA[n]/fakeRate);
-//##         FillD4Hists(HistsFADown, allChFA, reg, vInd(varsFullSys,"MVATU"), MVAS_TUFA/MVAB_TUFA ,wgtSysUp, wcfitSysUp,n);
-//##         FillD4Hists(HistsFADown, allChFA, reg, vInd(varsFullSys,"MVATC"), MVAS_TCFA/MVAB_TCFA ,wgtSysUp, wcfitSysUp,n);
-//##       }
-//##     }
-//##   }
-//##   delete eft_fit;
-//##//Fill syst histsi 
-//##   if (data == "mc"  && ifSys && ch<30 && std::find(channelsSys.begin(), channelsSys.end(), channels[ch]) != channelsSys.end() && myreg>=0){
-//##     for (int i = 0, idx = 0; i <= Dim; ++i) {
-//##         for (int j = 0; j <= i; ++j, ++idx) {
-//##             sysFitCoefficientsUp[idx] = 0.0f; 
-//##             sysFitCoefficientsDown[idx] = 0.0f;
-//##         }
-//##     }
-//##     for (int i = 0, idx = 0; i <= DimTh; ++i) {
-//##         for (int j = 0; j <= i; ++j, ++idx) {
-//##             sysThFitCoefficients[idx] = 0.0f;
-//##         }
-//##     }
-//##
-//##     auto it = std::find(channelsSys.begin(), channelsSys.end(), channels[ch]);
-//##     size_t index = std::distance(channelsSys.begin(), it);
-//##     allCh[0]=index; allCh[1]=-1;  
-//##     for(int n=0;n<sys.size();++n){
-//##       if (std::find(sysNotWeight.begin(), sysNotWeight.end(), sys[n]) != sysNotWeight.end()) continue;
-//##       if (iseft) eft_fit = new WCFit(nWCnames, wc_names_lst, nEFTfitCoefficients, EFTfitCoefficients, weight_EFT*(sysUpWeights[n]/nominalWeights[n]));
-//##       else eft_fit = new WCFit(0,wc_names_lst,1, &genWeight, 1.0);
-//##       wgtSysUp[0][myreg]=wgt[0][myreg]*(sysUpWeights[n]/nominalWeights[n]);
-//##       wcfitSysUp[0][myreg]= *eft_fit;
-//##       FillD4Hists(HistsSysUp, allCh, reg, vInd(varsFullSys,"MVATU"), MVAS_TU/MVAB_TU ,wgtSysUp, wcfitSysUp, n);
-//##       FillD4Hists(HistsSysUp, allCh, reg, vInd(varsFullSys,"MVATC"), MVAS_TC/MVAB_TC ,wgtSysUp, wcfitSysUp, n);
-//##       sysFitCoefficientsUp[n]=wgt[0][myreg]*(sysUpWeights[n]/nominalWeights[n]);
-//##
-//##       delete eft_fit;
-//##       if (iseft) eft_fit = new WCFit(nWCnames, wc_names_lst, nEFTfitCoefficients, EFTfitCoefficients, weight_EFT*(sysDownWeights[n]/nominalWeights[n]));
-//##       else eft_fit = new WCFit(0,wc_names_lst,1, &genWeight, 1.0);
-//##       wgtSysDown[0][myreg]=wgt[0][myreg]*(sysDownWeights[n]/nominalWeights[n]);
-//##       wcfitSysDown[0][myreg]= *eft_fit;
-//##       FillD4Hists(HistsSysDown, allCh, reg, vInd(varsFullSys,"MVATU"), MVAS_TU/MVAB_TU ,wgtSysDown, wcfitSysDown, n);
-//##       FillD4Hists(HistsSysDown, allCh, reg, vInd(varsFullSys,"MVATC"), MVAS_TC/MVAB_TC ,wgtSysDown, wcfitSysDown, n);
-//##       delete eft_fit;
-//##       sysFitCoefficientsDown[n]=wgt[0][myreg]*(sysDownWeights[n]/nominalWeights[n]);
-//##     }
-//##//Theory uncertainty {RenUp, RenDown, FacUp, FacDown, IsrUp, IsrDown, FsrUp, FsrDown, PDF1, PDF2,..., PDF100}
-//##//Qscale uncertainty
-//##     if (iseft){
-//##       sysThFitCoefficients[0]=wgt[0][myreg]*(LHEScaleWeight[6])*csetScale->evaluate({std::string(fname.Data()), 6});
-//##       sysThFitCoefficients[1]=wgt[0][myreg]*(LHEScaleWeight[1])*csetScale->evaluate({std::string(fname.Data()), 1});
-//##       sysThFitCoefficients[2]=wgt[0][myreg]*(LHEScaleWeight[4])*csetScale->evaluate({std::string(fname.Data()), 4});
-//##       sysThFitCoefficients[3]=wgt[0][myreg]*(LHEScaleWeight[3])*csetScale->evaluate({std::string(fname.Data()), 3});
-//##     }
-//##     else{
-//##       sysThFitCoefficients[0]=wgt[0][myreg]*(LHEScaleWeight[7])*csetScale->evaluate({std::string(fname.Data()), 7});
-//##       sysThFitCoefficients[1]=wgt[0][myreg]*(LHEScaleWeight[1])*csetScale->evaluate({std::string(fname.Data()), 1});
-//##       sysThFitCoefficients[2]=wgt[0][myreg]*(LHEScaleWeight[5])*csetScale->evaluate({std::string(fname.Data()), 5});
-//##       sysThFitCoefficients[3]=wgt[0][myreg]*(LHEScaleWeight[3])*csetScale->evaluate({std::string(fname.Data()), 3});
-//##     }       
-//##//ISR/FSR uncertainty
-//##     sysThFitCoefficients[4]=wgt[0][myreg]*(PSWeight[0]);
-//##     sysThFitCoefficients[5]=wgt[0][myreg]*(PSWeight[2]);
-//##     sysThFitCoefficients[6]=wgt[0][myreg]*(PSWeight[1]);
-//##     sysThFitCoefficients[7]=wgt[0][myreg]*(PSWeight[3]);
-//##//PDF uncertainty
-//##     for (int n=0;n<100;++n){
-//##       if(isnan(LHEPdfWeight[n]) || isinf(LHEPdfWeight[n])) continue;
-//##       sysThFitCoefficients[n+8]= wgt[0][myreg]*LHEPdfWeight[n]*csetPDF->evaluate({std::string(fname.Data()), n});
-//##     }
-//##     eft_fit = new WCFit(DimTh, sysTh_std, NTh, sysThFitCoefficients, 1.0f);
-//##//cout<<eft_fit->evalPoint("S1",1)<<" "<<eft_fit->evalPoint("S2",1)<<endl;
-//##     if (myreg>=0){
-//##       wcfit[0][myreg]= *eft_fit;
-//##     }
-//##     FillD3Hists(HistsTh, allCh, reg, vInd(varsFullSys,"MVATU"), MVAS_TU/MVAB_TU ,wgt, wcfit);
-//##     FillD3Hists(HistsTh, allCh, reg, vInd(varsFullSys,"MVATC"), MVAS_TC/MVAB_TC ,wgt, wcfit);
-//##     delete eft_fit;
-//##//Fill uncluster MET
-//##     if (iseft) eft_fit = new WCFit(nWCnames, wc_names_lst, nEFTfitCoefficients, EFTfitCoefficients, weight_EFT);
-//##     else eft_fit = new WCFit(0,wc_names_lst,1, &genWeight, 1.0);
-//##      auto itt = std::find(sys.begin(), sys.end(), "UnclustEn");
-//##      int itum = std::distance(sys.begin(), itt);
-//##      resetVecInt(reg);
-//##      myreg = findRegion(selectedJets,  ch, chIso);
-//##      if (myreg>=0){
-//##        reg[myreg]=myreg;
-//##        wgt[0][myreg]=weight_lepB;
-//##        wcfit[0][myreg]= *eft_fit;
-//##      }
-//##//      metUnclusMETUp = sqrt(pow(PFMET_pt * cos(PFMET_phi) + PFMET_MetUnclustEnUpDeltaX,2)+pow(PFMET_pt * sin(PFMET_phi) + PFMET_MetUnclustEnUpDeltaY,2));
-//##//      metUnclusMETDown = sqrt(pow(PFMET_pt * cos(PFMET_phi) - PFMET_MetUnclustEnUpDeltaX,2)+pow(PFMET_pt * sin(PFMET_phi) - PFMET_MetUnclustEnUpDeltaY,2));
-//##//      metUnclusMETPhiUp = atan2 ((PFMET_pt * sin(PFMET_phi) + PFMET_MetUnclustEnUpDeltaY),(PFMET_pt * cos(PFMET_phi) + PFMET_MetUnclustEnUpDeltaX));
-//##//      metUnclusMETPhiDown = atan2 ((PFMET_pt * sin(PFMET_phi) - PFMET_MetUnclustEnUpDeltaY),(PFMET_pt * cos(PFMET_phi) - PFMET_MetUnclustEnUpDeltaX));
-//##      evaluateMVA(selectedJets, selectedIsoLeptons, Z_P, channels[ch],metUnclusMETUp , metUnclusMETPhiUp,  MVAS_TU, MVAB_TU, MVAS_TC, MVAB_TC);
-//##      FillD4Hists(HistsSysUp, allCh, reg, vInd(varsFullSys,"MVATU"), MVAS_TU/MVAB_TU ,wgt, wcfit,itum);
-//##      FillD4Hists(HistsSysUp, allCh, reg, vInd(varsFullSys,"MVATC"), MVAS_TC/MVAB_TC ,wgt, wcfit,itum);
-//##      evaluateMVA(selectedJets, selectedIsoLeptons, Z_P, channels[ch],metUnclusMETDown , metUnclusMETPhiDown,  MVAS_TU, MVAB_TU, MVAS_TC, MVAB_TC);
-//##      FillD4Hists(HistsSysDown, allCh, reg, vInd(varsFullSys,"MVATU"), MVAS_TU/MVAB_TU ,wgt, wcfit,itum);
-//##      FillD4Hists(HistsSysDown, allCh, reg, vInd(varsFullSys,"MVATC"), MVAS_TC/MVAB_TC ,wgt, wcfit,itum);
-//##
-//##
-//##//Fill JES(6)+Jer(1) histograms
-//##     for (int n=0;n<nsrc+1;++n){
-//##      auto itt = std::find(sys.begin(), sys.end(), sysJec[n]);
-//##      int it = std::distance(sys.begin(), itt);
-//##      auto normalItt = std::find(sysNormal.begin(), sysNormal.end(), sysJec[n]);  // looks for "JER/JES"
-//##
-//##      resetVecInt(reg);
-//##      myreg = findRegion(&(*JECsysUp)[n],  ch, chIso);
-//##      if (myreg>=0){
-//##        reg[myreg]=myreg;
-//##        wgt[0][myreg]=weight_lepB;
-//##        wcfit[0][myreg]= *eft_fit;
-//##      }
-//##       evaluateMVA(&(*JECsysUp)[n], selectedIsoLeptons, Z_P, channels[ch], (*MetJECsysUp)[n], (*MetPhiJECsysUp)[n],  MVAS_TU, MVAB_TU, MVAS_TC, MVAB_TC);
-//##       FillD4Hists(HistsSysUp, allCh, reg, vInd(varsFullSys,"MVATU"), MVAS_TU/MVAB_TU ,wgt, wcfit,it);
-//##       FillD4Hists(HistsSysUp, allCh, reg, vInd(varsFullSys,"MVATC"), MVAS_TC/MVAB_TC ,wgt, wcfit,it);
-//##       if(normalItt!= sysNormal.end()) {
-//##         int nIt = std::distance(sysNormal.begin(), normalItt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"lep1Pt"), (*selectedIsoLeptons)[0]->pt_ ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"lep1Eta"), (*selectedIsoLeptons)[0]->eta_ ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"lep1Phi"), (*selectedIsoLeptons)[0]->phi_ ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"lep2Pt"), (*selectedIsoLeptons)[1]->pt_ ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"lep2Eta"), (*selectedIsoLeptons)[1]->eta_ ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"lep2Phi"), (*selectedIsoLeptons)[1]->phi_ ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"llM"), ((*selectedIsoLeptons)[0]->p4_ + (*selectedIsoLeptons)[1]->p4_).M() ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"llPt"), ((*selectedIsoLeptons)[0]->p4_ + (*selectedIsoLeptons)[1]->p4_).Pt() ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"llDr"), deltaR((*selectedIsoLeptons)[0]->eta_,(*selectedIsoLeptons)[0]->phi_,(*selectedIsoLeptons)[1]->eta_,(*selectedIsoLeptons)[1]->phi_) ,wgt,nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"llDphi"), abs(deltaPhi((*selectedIsoLeptons)[0]->phi_,(*selectedIsoLeptons)[1]->phi_)) ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"njet"), (*JECsysUp)[n].size() ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"nbjetOut"), NbTag ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"nNonBjet"), NnonbTag ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"Met"), (*MetJECsysUp)[n] ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"MetPhi"),  (*MetPhiJECsysUp)[n] ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"nVtx"), PV_npvs ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"llMZw"), ((*selectedIsoLeptons)[0]->p4_ + (*selectedIsoLeptons)[1]->p4_).M() ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"MVATU"), MVAS_TU/MVAB_TU ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"MVATC"), MVAS_TC/MVAB_TC ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"lep3Pt"), MVA_lep3Pt,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"lep3Eta"), MVA_lep3Eta ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"bJetPt"), MVA_bJetPt ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"bJetEta"), MVA_bJetEta ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"tH_topMass"), MVA_tH_topMass ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"tH_HMass"), MVA_tH_HMass ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"tH_WtopMass"), MVA_tH_WtopMass ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"tH_W1HMass"), MVA_tH_W1HMass ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"tH_W2HMass"), MVA_tH_W2HMass ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"tH_HPt"), MVA_tH_HPt,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"tH_HEta"), MVA_tH_HEta,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"tH_topPt"),MVA_tH_topPt ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"tH_topEta"),MVA_tH_topEta ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"tH_drWtopB"), MVA_tH_drWtopB ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"tH_drW1HW2H"), MVA_tH_drW1HW2H ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"tZ_topMass"), MVA_tZ_topMass ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"tZ_ZMass"),MVA_tZ_ZMass ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"tZ_WtopMass"),MVA_tZ_WtopMass ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"tZ_ZPt"),MVA_tZ_ZPt ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"tZ_ZEta"),MVA_tZ_ZEta ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"tZ_topPt"), MVA_tZ_topPt ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"tZ_topEta"), MVA_tZ_topEta,wgt,nIt);
-//##         if((*JECsysUp)[n].size()>0){
-//##           normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"jet1Pt"), (*JECsysUp)[n][0]->pt_ ,wgt, nIt);
-//##           normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"jet1Eta"), (*JECsysUp)[n][0]->eta_ ,wgt, nIt);
-//##           normalFillD4Hists(HistsNormalSysUp, allCh, reg, vInd(vars,"jet1Phi"), (*JECsysUp)[n][0]->phi_ ,wgt, nIt);
-//##         }
-//##       }
-//##
-//##
-//##      resetVecInt(reg);
-//##      myreg = findRegion(&(*JECsysDown)[n],  ch, chIso);
-//##      if (myreg>=0){
-//##        reg[myreg]=myreg;
-//##        wgt[0][myreg]=weight_lepB;
-//##        wcfit[0][myreg]= *eft_fit;
-//##      }
-//##       evaluateMVA(&(*JECsysDown)[n], selectedIsoLeptons, Z_P, channels[ch], (*MetJECsysDown)[n], (*MetPhiJECsysDown)[n], MVAS_TU, MVAB_TU, MVAS_TC, MVAB_TC);
-//##       FillD4Hists(HistsSysDown, allCh, reg, vInd(varsFullSys,"MVATU"), MVAS_TU/MVAB_TU ,wgt, wcfit,it);
-//##       FillD4Hists(HistsSysDown, allCh, reg, vInd(varsFullSys,"MVATC"), MVAS_TC/MVAB_TC ,wgt, wcfit,it);
-//##       if(normalItt!= sysNormal.end()) {
-//##         int nIt = std::distance(sysNormal.begin(), normalItt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"lep1Pt"), (*selectedIsoLeptons)[0]->pt_ ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"lep1Eta"), (*selectedIsoLeptons)[0]->eta_ ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"lep1Phi"), (*selectedIsoLeptons)[0]->phi_ ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"lep2Pt"), (*selectedIsoLeptons)[1]->pt_ ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"lep2Eta"), (*selectedIsoLeptons)[1]->eta_ ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"lep2Phi"), (*selectedIsoLeptons)[1]->phi_ ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"llM"), ((*selectedIsoLeptons)[0]->p4_ + (*selectedIsoLeptons)[1]->p4_).M() ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"llPt"), ((*selectedIsoLeptons)[0]->p4_ + (*selectedIsoLeptons)[1]->p4_).Pt() ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"llDr"), deltaR((*selectedIsoLeptons)[0]->eta_,(*selectedIsoLeptons)[0]->phi_,(*selectedIsoLeptons)[1]->eta_,(*selectedIsoLeptons)[1]->phi_) ,wgt,nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"llDphi"), abs(deltaPhi((*selectedIsoLeptons)[0]->phi_,(*selectedIsoLeptons)[1]->phi_)) ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"njet"), (*JECsysDown)[n].size() ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"nbjetOut"), NbTag ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"nNonBjet"), NnonbTag ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"Met"), (*MetJECsysDown)[n] ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"MetPhi"), (*MetPhiJECsysDown)[n] ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"nVtx"), PV_npvs ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"llMZw"), ((*selectedIsoLeptons)[0]->p4_ + (*selectedIsoLeptons)[1]->p4_).M() ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"MVATU"), MVAS_TU/MVAB_TU ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"MVATC"), MVAS_TC/MVAB_TC ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"lep3Pt"), MVA_lep3Pt,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"lep3Eta"), MVA_lep3Eta ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"bJetPt"), MVA_bJetPt ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"bJetEta"), MVA_bJetEta ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"tH_topMass"), MVA_tH_topMass ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"tH_HMass"), MVA_tH_HMass ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"tH_WtopMass"), MVA_tH_WtopMass ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"tH_W1HMass"), MVA_tH_W1HMass ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"tH_W2HMass"), MVA_tH_W2HMass ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"tH_HPt"), MVA_tH_HPt,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"tH_HEta"), MVA_tH_HEta,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"tH_topPt"),MVA_tH_topPt ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"tH_topEta"),MVA_tH_topEta ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"tH_drWtopB"), MVA_tH_drWtopB ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"tH_drW1HW2H"), MVA_tH_drW1HW2H ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"tZ_topMass"), MVA_tZ_topMass ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"tZ_ZMass"),MVA_tZ_ZMass ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"tZ_WtopMass"),MVA_tZ_WtopMass ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"tZ_ZPt"),MVA_tZ_ZPt ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"tZ_ZEta"),MVA_tZ_ZEta ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"tZ_topPt"), MVA_tZ_topPt ,wgt, nIt);
-//##         normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"tZ_topEta"), MVA_tZ_topEta,wgt,nIt);
-//##         if((*JECsysDown)[n].size()>0){
-//##           normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"jet1Pt"),  (*JECsysDown)[n][0]->pt_ ,wgt, nIt);
-//##           normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"jet1Eta"),  (*JECsysDown)[n][0]->eta_ ,wgt, nIt);
-//##           normalFillD4Hists(HistsNormalSysDown, allCh, reg, vInd(vars,"jet1Phi"),  (*JECsysDown)[n][0]->phi_ ,wgt, nIt);
-//##         }
-//##       }
-//##     }
-//##     delete eft_fit;
+   }  
 //##
 //##//    for (int i = 0, idx = 0; i <= Dim; ++i) {
 //##//      if(i>0) cout<<sys[i-1]<<endl;
@@ -1689,13 +1241,13 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
 //##      FillD3Hists(HistsSysCompactDown, allCh, reg, vInd(vars,"jet1Phi"), (*selectedJets)[0]->phi_ ,wgt, wcfit);
 //##    }
 //##    delete eft_fit;
-//##  }
+//  }
 //##//Fill a tree for doing MVA training
 //##   if (nbjetOut==1 && ((ch<30 && !channels[ch].Contains("CR")) || chIso<30)) {
 //##     bt_tZFCNC.SetPtEtaPhiM(0,0,0,0); nut_tZFCNC.SetPtEtaPhiM(0,0,0,0);
 //##     hU_tHFCNC.SetPtEtaPhiM(0,0,0,0); hD_tHFCNC.SetPtEtaPhiM(0,0,0,0); met_tHFCNC.SetPtEtaPhiM(0,0,0,0); tB_tHFCNC.SetPtEtaPhiM(0,0,0,0);
 //##     for (UInt_t l=0;l<selectedJets->size();l++){
-//##       if((*selectedJets)[l]->btag_){
+//##       if((*selectedJets)[l]->btagM_){
 //##         tB_tHFCNC=(*selectedJets)[l]->p4_;
 //##         bt_tZFCNC.SetPtEtaPhiM((*selectedJets)[l]->pt_,(*selectedJets)[l]->eta_,(*selectedJets)[l]->phi_,0);
 //##           break;
@@ -1705,9 +1257,9 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
 //##     nut_tZFCNC.SetPtEtaPhiM(PFMET_pt,0,PFMET_phi,0);
 //##     float bestMass=10000;
 //##     for (UInt_t i=0;i<selectedJets->size();i++){
-//##       if(selectedJets->size()==2 && !(*selectedJets)[i]->btag_) hU_tHFCNC=(*selectedJets)[i]->p4_;
+//##       if(selectedJets->size()==2 && !(*selectedJets)[i]->btagM_) hU_tHFCNC=(*selectedJets)[i]->p4_;
 //##         for (UInt_t j=i+1;j<selectedJets->size();j++){
-//##           if((*selectedJets)[i]->btag_ || (*selectedJets)[j]->btag_) continue;
+//##           if((*selectedJets)[i]->btagM_ || (*selectedJets)[j]->btagM_) continue;
 //##           if(abs(((*selectedJets)[i]->p4_ + (*selectedJets)[j]->p4_).M()-80)<bestMass){
 //##            hU_tHFCNC=(*selectedJets)[i]->p4_; hD_tHFCNC=(*selectedJets)[j]->p4_;
 //##            bestMass=((*selectedJets)[i]->p4_ + (*selectedJets)[j]->p4_).M();
@@ -1773,7 +1325,7 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
 //##       jet1Pt_=(*selectedJets)[0]->pt_;
 //##       jet1Eta_=(*selectedJets)[0]->eta_;
 //##      for (UInt_t l=0;l<selectedJets->size();l++){
-//##        if((*selectedJets)[l]->btag_){
+//##        if((*selectedJets)[l]->btagM_){
 //##          bJetPt_=(*selectedJets)[l]->pt_;
 //##          bJetEta_=(*selectedJets)[l]->eta_;
 //##          break;
@@ -1815,7 +1367,7 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
   cout<<"Loop is completed"<<endl;
   cout<<"from "<<ntr<<" events, "<<nAccept<<" events are accepted"<<endl;
   TFile file_out (("ANoutput" + std::to_string(end) + ".root").c_str(),"RECREATE");
-  endHists(data, year, ifSys);
+  endHists(data, year, ifSys,file_out);
   h2_BTaggingEff_Denom_b   ->Write("",TObject::kOverwrite);
   h2_BTaggingEff_Denom_c   ->Write("",TObject::kOverwrite);
   h2_BTaggingEff_Denom_udsg->Write("",TObject::kOverwrite);
@@ -1881,7 +1433,7 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
 //  genAnalysis.writeGENHists();
   file_out.mkdir("topTagSF");
   file_out.cd("topTagSF/");
-  topTagSF_end();
+  topTagEffAnalysis_end();
   file_out.cd("");
   if(ifLeptonEff){
     file_out.mkdir("leptonEff");
@@ -1959,33 +1511,68 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
 
 }
 
-
-void MyAnalysis::FillD3Hists(D3HistsContainer H3, std::vector<int> v1, std::vector<int> v2, int v3, float value, std::vector<std::vector<float>> weight, std::vector<std::vector<WCFit>> wcfit){
-  for (UInt_t i = 0; i < v1.size(); ++i) {
-    for (UInt_t j = 0; j < v2.size(); ++j) {
-      if(v1[i]<0 || v2[j]<0) continue;
-//      std::cout << "Accessing hist at [" << v1[i] << "][" << v2[j] << "]["<<v3<< std::endl;
-// cout<<channels[v1[i]]<<" for "<<regions[v2[j]]<<" is files"<<endl;
-if (std::isnan(value) || std::isinf(value) || std::isnan(weight[i][j]) || std::isinf(weight[i][j])) {
-    std::cout <<v3<< " Warning: NaN/Inf detected! filled value = " << value << ", weight = " << weight[i][j] << std::endl;}
+void MyAnalysis::FillD3Hists(
+    const D3HistsContainer& H3,
+    const std::vector<int>& v1,
+    const std::vector<int>& v2,
+    int v3,
+    float value,
+    const std::vector<std::vector<float>>& weight,
+    const std::vector<std::vector<WCFit>>& wcfit
+) {
+  if (v3 < 0) return;
+  for (size_t i = 0; i < v1.size(); ++i) {
+    if (v1[i] < 0) continue;
+    for (size_t j = 0; j < v2.size(); ++j) {
+      if (v2[j] < 0) continue;
+      if (std::isnan(value) || std::isinf(value) || std::isnan(weight[i][j]) || std::isinf(weight[i][j])) {
+        std::cout << v3 << " Warning: NaN/Inf detected! filled value = " << value << ", weight = " << weight[i][j] << std::endl;
+      }
       H3[v1[i]][v2[j]][v3]->Fill(value, weight[i][j], wcfit[i][j]);
     }
   }
 }
 
-void MyAnalysis::FillD4Hists(D4HistsContainer H4, std::vector<int> v1, std::vector<int> v2, int v3, float value, std::vector<std::vector<float>> weight, std::vector<std::vector<WCFit>> wcfit, int n){
-  for (UInt_t i = 0; i < v1.size(); ++i) {
-    for (UInt_t j = 0; j < v2.size(); ++j) {
-      if(v1[i]<0 || v2[j]<0) continue;
+void MyAnalysis::FillD4Hists(
+    const D4HistsContainer& H4,
+    const std::vector<int>& v1,
+    const std::vector<int>& v2,
+    int v3,
+    float value,
+    const std::vector<std::vector<float>>& weight,
+    const std::vector<std::vector<WCFit>>& wcfit,
+    int n
+) {
+  if (v3 < 0 || n < 0) return;
+  for (size_t i = 0; i < v1.size(); ++i) {
+    if (v1[i] < 0) continue;
+    for (size_t j = 0; j < v2.size(); ++j) {
+      if (v2[j] < 0) continue;
+      if (std::isnan(value) || std::isinf(value) || std::isnan(weight[i][j]) || std::isinf(weight[i][j])) {
+        std::cout << v3 << " Warning: NaN/Inf detected! filled value = " << value << ", weight = " << weight[i][j] << std::endl;
+      }
       H4[v1[i]][v2[j]][v3][n]->Fill(value, weight[i][j], wcfit[i][j]);
     }
   }
 }
 
-void MyAnalysis::normalFillD4Hists(normalD4HistsContainer H4, std::vector<int> v1, std::vector<int> v2, int v3, float value, std::vector<std::vector<float>> weight, int n){
-  for (UInt_t i = 0; i < v1.size(); ++i) {
-    for (UInt_t j = 0; j < v2.size(); ++j) {
-      if(v1[i]<0 || v2[j]<0) continue;
+void MyAnalysis::normalFillD4Hists(
+    const normalD4HistsContainer& H4,
+    const std::vector<int>& v1,
+    const std::vector<int>& v2,
+    int v3,
+    float value,
+    const std::vector<std::vector<float>>& weight,
+    int n
+) {
+  if (v3 < 0 || n < 0) return;
+  for (size_t i = 0; i < v1.size(); ++i) {
+    if (v1[i] < 0) continue;
+    for (size_t j = 0; j < v2.size(); ++j) {
+      if (v2[j] < 0) continue;
+      if (std::isnan(value) || std::isinf(value) || std::isnan(weight[i][j]) || std::isinf(weight[i][j])) {
+        std::cout << v3 << " Warning: NaN/Inf detected! filled value = " << value << ", weight = " << weight[i][j] << std::endl;
+      }
       H4[v1[i]][v2[j]][v3][n]->Fill(value, weight[i][j]);
     }
   }

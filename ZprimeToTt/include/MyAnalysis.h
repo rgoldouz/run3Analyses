@@ -53,7 +53,47 @@
 //#include "PhysicsTools/ONNXRuntime/interface/ONNXRuntime.h"
 #include "TMVA/Reader.h"
 #include "TMVA/Tools.h"
+#include "JecConfigReader.h"
+#include "JecApplication.h"
+#include "JvmApplication.h"
+#include "JvmConfigReader.h"
 
+struct EventVars {
+  float lep1Pt = 0, lep1Eta = 0, lep1Phi = 0;
+  float lep2Pt = 0, lep2Eta = 0, lep2Phi = 0;
+  float llM = 0, llPt = 0, llDr = 0, llDphi = 0;
+  float njet = 0, njet08 = 0, nbjet = 0, ntTagjet08 = 0;
+  float Met = 0, MetPhi = 0;
+  float ttM = 0, ttDY = 0;
+  float nVtx = 0, nVtxGood = 0, rho = 0;
+
+  bool hasCleanJet1 = false;
+  float jet1Pt = 0, jet1Eta = 0, jet1Phi = 0;
+
+  int sumCharge = 0, sumFlavour = 0, tTagIndex = -1;
+  int tTagFlavor = -1; // 1 = ele, 10 = mu
+  float t1Prob = 0, t1Mass = 0, t1Pt = 0, t1Eta = 0, t1PtlOptJ = 0, t1Eff = 0;
+  float t1MuonDxy = 0, t1MuonDz = 0;
+};
+
+
+struct ElectronCorrections {
+  double scale = 1.0;
+  double scale_up = 1.0;
+  double scale_down = 1.0;
+
+  double smear = 0.0;
+  double smear_up = 0.0;
+  double smear_down = 0.0;
+
+  double pt_corrected = 0.0;
+  double pt_smear_up = 0.0;
+  double pt_smear_down = 0.0;
+  double pt_scale_up = 0.0;
+  double pt_scale_down = 0.0;
+
+  double energyErr_corrected = 0.0;
+};
 // Header file for the classes stored in the TTree if any.
 using namespace std;
 using namespace correction;
@@ -4147,13 +4187,16 @@ public :
    TH2F *h_testNormal2D;   
    void inputs(TString data,string year);
    void initiateHists(TString data,string year, bool ifSys);
-   void endHists(TString data,string year, bool ifSys);
+   void endHists(TString data,string year, bool ifSys, TFile& outfile );
    bool trigger(TString data,TString dataset, string year);
+   float getTriggerSF(const lepton_candidate* lep0,    const lepton_candidate* lep1,    const TString& uncert = "central");
 
 ////////////////////////////TOP TAGGING scale factor module ////////////////////////////////////////////////////////   
-   void topTagSF_init();
-   void topTagSF_analysis(int cat, int ch, jet_candidate *J, float w, TString year);
-   void topTagSF_end();
+   void topTagEffAnalysis_init();
+   void topTagEffAnalysis(TString data, TString dataset, TString year, float weight);
+   bool topTagEffAnalysis_isTagMu(int l);
+   bool topTagEffAnalysis_isTagEle(int l);
+   void topTagEffAnalysis_end();
 ///////////////////////////LEPTON trigger and ID efficiencies module/////////////////////////////////////////////////////////
    bool leptonEffAnalysis_isTagMu(int l);
    bool leptonEffAnalysis_isTagEle(int l);
@@ -4161,11 +4204,80 @@ public :
    void leptonEffAnalysis_init();
    void leptonEffAnalysis_analysis(TString data, TString dataset, TString year, float weight);
    void leptonEffAnalysis_end();  
-   std::vector<TString> leptonEffType{"mu_dxydz_num","mu_dxydz_den","mu_iso_num","mu_iso_den","mu_trigger_num","mu_trigger_den","ele_triggerSeeded_num", "ele_triggerSeeded_den","ele_triggerUnseeded_num", "ele_triggerUnseeded_den","ele_iso_num", "ele_iso_den"}; 
+   std::vector<TString> leptonEffType{"mu_dxydz_num","mu_dxydz_den","mu_iso_num","mu_iso_den","mu_trigger_num","mu_trigger_den","ele_triggerSeeded_num", "ele_triggerSeeded_den","ele_triggerUnseeded_num", "ele_triggerUnseeded_den","ele_iso_num", "ele_iso_den"};
+
+////////////////////////////correction module////////////////////////////   
+   std::mt19937 rng{125};
+   void correction_init(string year, TString data);
+   void correction_analysis(string year, TString data);
+   void correction_end();
+
+   JecConfigReader::JecConfig* cfg = nullptr;
+   std::unique_ptr<JecApplication::Applier> apAK4;
+   std::unique_ptr<JecApplication::Applier> apAK8;
+   std::unique_ptr<JecApplication::Applier> apDataAK4;
+   std::unique_ptr<JecApplication::Applier> apDataAK8;
+   
+   unsigned int lastRun = 0;
+
+   JecConfigReader::JesUncSetRefs jesUncAK4; 
+   JecConfigReader::JesUncSetRefs jesUncAK8;
+   std::map<std::string, correction::Correction::Ref> reducedMapAk4;
+   std::map<std::string, correction::Correction::Ref> reducedMapAk8;
+   std::map<std::string, correction::Correction::Ref> totalMapAk4;
+   std::map<std::string, correction::Correction::Ref> totalMapAk8;
+
+   std::string dataEra;
+   const bool print = false;
+
+   std::vector<double> Electron_pt_corr;
+   std::vector<double> FatJet_pt_corr;
+   std::vector<double> Jet_pt_corr;
+   std::vector<double> FatJet_pt_jerUp;
+   std::vector<double> FatJet_pt_jerDown;
+   std::vector<double> Jet_pt_jerUp;
+   std::vector<double> Jet_pt_jerDown;  
+   std::vector<double> FatJet_pt_jesTotalUp;
+   std::vector<double> FatJet_pt_jesTotalDown;
+   std::vector<double> Jet_pt_jesTotalUp;
+   std::vector<double> Jet_pt_jesTotalDown;   
+   double MET_pt_corr;
+   double MET_pt_jerUp;
+   double MET_pt_jerDown;
+   double MET_phi_corr;
+   double MET_phi_jerUp;
+   double MET_phi_jerDown;   
+   std::vector<std::vector<double>> FatJet_pt_jesUp;
+   std::vector<std::vector<double>> FatJet_pt_jesDown;   
+   std::vector<std::vector<double>> Jet_pt_jesUp;
+   std::vector<std::vector<double>> Jet_pt_jesDown;   
+   std::vector<double> MET_pt_jesUp;
+   std::vector<double> MET_pt_jesDown;
+   std::vector<double> MET_phi_jesUp;
+   std::vector<double> MET_phi_jesDown;
+
+   std::vector<correction::Correction::Ref> jesRefsAk4;
+   std::vector<correction::Correction::Ref> jesRefsAk8;
+   correction::Correction::Ref jesTotalRefsAk4;
+   correction::Correction::Ref jesTotalRefsAk8;
+
+   ElectronCorrections correction_egmScaleAndSmearing(int i, TString data,string year);
 ////////////////////////////////////////////////////////////////////////////////////
    void objectSelection(TString data,string year);
    void objectSelectionEnd();
-   int findRegion(std::vector<jet_candidate*> *j,int ch, int chFA);
+    bool classifyEvent(
+        const std::vector<lepton_candidate*>& leptons,
+        const std::vector<jet_candidate*>& jets04,
+        const std::vector<jet_candidate*>& jets08,
+        float metPt,
+        float metPhi,
+        const std::string& year,
+        std::vector<int>& reg,
+        std::vector<int>& allCh,
+        bool& dyInZPass,
+        EventVars& ev
+    );
+////////////////////////////////////////////////////////////////////////////////////
    void evaluateMVA(std::vector<jet_candidate*> *J, std::vector<lepton_candidate*> *L, std::vector<Z_candidate*> *Z, TString C, float metPt, float metPhi, float &MVAS_TU, float &MVAB_TU, float &MVAS_TC, float &MVAB_TC);
    void evaluateTopSys();
    float recoTT(TLorentzVector&, TLorentzVector&, const lepton_candidate* l1, const lepton_candidate* l2, int, TString);
@@ -4197,6 +4309,14 @@ public :
    std::shared_ptr<const correction::Correction> csetMuId;
    std::shared_ptr<const correction::Correction> csetMuIso;
    std::shared_ptr<const correction::Correction> csetMuTrig;
+   std::unique_ptr<correction::CorrectionSet> csetFileMuSFExtra;
+   std::shared_ptr<const correction::Correction> csetMuIsoExtra;
+   std::shared_ptr<const correction::Correction> csetMuIdExtra;
+   std::shared_ptr<const correction::Correction> csetMuTriggerExtra;
+
+   std::unique_ptr<correction::CorrectionSet> csetFileElectronSS;
+   std::shared_ptr<const correction::CompoundCorrection> csetElectronScale;
+   std::shared_ptr<const correction::Correction> csetElectronSmear;
 
    std::unique_ptr<correction::CorrectionSet> csetFilePuSF;
    std::shared_ptr<const correction::Correction> csetPu;
@@ -4209,6 +4329,11 @@ public :
    std::shared_ptr<const correction::Correction> csetFatJetRes;
    std::shared_ptr<const correction::Correction> csetFatJetResSF;
    std::shared_ptr<const correction::Correction> csetFatJetResSFUnc;
+
+   std::unique_ptr<correction::CorrectionSet> csetFileJetSF;
+   std::shared_ptr<const correction::Correction> csetJetRes;
+   std::shared_ptr<const correction::Correction> csetJetResSF;
+   std::shared_ptr<const correction::Correction> csetJetResSFUnc;
 
    std::shared_ptr<const correction::Correction> csetJetPuID;
 
@@ -4233,27 +4358,96 @@ public :
    Float_t MVA_lepIso;
    Float_t MVA_jetSubJet_btagUParTAK4B;
 ////////////////////////////////////////////////////////////////////////////////////
-   void FillD3Hists(D3HistsContainer H3, std::vector<int> v1, std::vector<int> v2, int v3, float value, std::vector<std::vector<float>> weight, std::vector<std::vector<WCFit>> wcfit);
-//   void FillD3Hists(D3HistsContainer H3, int v1, std::vector<int> v2, int v3, float value, std::vector<float> weight, std::vector<WCFit>);
-   void FillD4Hists(D4HistsContainer H4, std::vector<int> v1, std::vector<int> v2, int v3, float value, std::vector<std::vector<float>> weight, std::vector<std::vector<WCFit>> wcfit, int n);
-   void normalFillD4Hists(normalD4HistsContainer H4, std::vector<int> v1, std::vector<int> v2, int v3, float value, std::vector<std::vector<float>> weight, int n);
+   void FillD3Hists(
+       const D3HistsContainer& H3,
+       const std::vector<int>& v1,
+       const std::vector<int>& v2,
+       int v3,
+       float value,
+       const std::vector<std::vector<float>>& weight,
+       const std::vector<std::vector<WCFit>>& wcfit
+   );
+   
+   void FillD4Hists(
+       const D4HistsContainer& H4,
+       const std::vector<int>& v1,
+       const std::vector<int>& v2,
+       int v3,
+       float value,
+       const std::vector<std::vector<float>>& weight,
+       const std::vector<std::vector<WCFit>>& wcfit,
+       int n
+   );
+   
+   void normalFillD4Hists(
+       const normalD4HistsContainer& H4,
+       const std::vector<int>& v1,
+       const std::vector<int>& v2,
+       int v3,
+       float value,
+       const std::vector<std::vector<float>>& weight,
+       int n
+   );
    void normalFillD4HistsTopTagSF(normalD4HistsContainer H4, int v1, int v2, int v3, int v4, float value, float weight);
+   template <typename VarMap, typename FillFunc>
+   void fillAllVars(const EventVars& ev, const VarMap& varMap, FillFunc&& fill) {
+     auto put = [&](const TString& name, float val) {
+       auto it = varMap.find(name);
+       if (it != varMap.end()) {
+         int idx = std::get<0>(it->second);
+         if (idx >= 0) fill(idx, val);
+       }
+     };
+   
+     put("lep1Pt", ev.lep1Pt);   put("lep1Eta", ev.lep1Eta); put("lep1Phi", ev.lep1Phi);
+     put("lep2Pt", ev.lep2Pt);   put("lep2Eta", ev.lep2Eta); put("lep2Phi", ev.lep2Phi);
+     put("llM",    ev.llM);      put("llPt",    ev.llPt);
+     put("llDr",   ev.llDr);     put("llDphi",  ev.llDphi);
+     put("llMZw",  ev.llM);
+   
+     put("njet",       ev.njet);       put("njet08",     ev.njet08);
+     put("nbjet",      ev.nbjet);      put("ntTagjet08", ev.ntTagjet08);
+     put("Met",        ev.Met);        put("MetPhi",     ev.MetPhi);
+     put("ttM",        ev.ttM);        put("ttDY",       ev.ttDY);
+     put("nVtx",       ev.nVtx);       put("nVtxGood",   ev.nVtxGood);
+     put("RhoFixedGridRhoFastjetAll", ev.rho);
+   
+     if (ev.hasCleanJet1) {
+       put("jet1Pt",  ev.jet1Pt);
+       put("jet1Eta", ev.jet1Eta);
+       put("jet1Phi", ev.jet1Phi);
+     }
+   
+     if (ev.tTagFlavor == 1) {
+       put("t1EleProb",    ev.t1Prob);    put("t1EleMass",    ev.t1Mass);
+       put("t1ElePt",      ev.t1Pt);      put("t1EleEta",     ev.t1Eta);
+       put("t1ElePtlOptJ", ev.t1PtlOptJ); put("t1llMZw",      ev.llM);
+       put("t1EleChEmEF",  ev.t1Eff);
+     } else if (ev.tTagFlavor == 10) {
+       put("t1MuonProb",    ev.t1Prob);    put("t1MuonMass",    ev.t1Mass);
+       put("t1MuonPt",      ev.t1Pt);      put("t1MuonEta",     ev.t1Eta);
+       put("t1MuonPtlOptJ", ev.t1PtlOptJ); put("t1llMZw",       ev.llM);
+       put("t1MuonMuEF",    ev.t1Eff);     put("t1MuonDxy",     ev.t1MuonDxy);
+       put("t1MuonDz",      ev.t1MuonDz);
+     }
+   }
+////////////////////////////////////////////////////////////////////////////////////   
    virtual Bool_t   Notify();
    virtual void     Show(Long64_t entry = -1);
    std::vector<TString> channels{"2l_eeInZ", "2l_mmInZ", "2l_eeOutZ", "2l_mmOutZ", "2l_em"};
    std::vector<TString> channelsFA{};
-   std::vector<TString> channelsSys{};
-   std::vector<TString> regions{"All", "AllLepIso","2b0t","1b0t","0b0t","0b1t","1b1t","2b1t","2t","1b1tMttG600","2tMttG600"};
-   std::vector<TString> sys{"eleRecoId","eleIso","muRecoId","triggerSF","pu","bcTagSfCorr","LTagSfCorr","bcTagSfUnCorr","LTagSfUnCorr","topTagSF"};
-   //{,"prefiring","bcTagSfCorr","LTagSfCorr","bcTagSfUnCorr","LTagSfUnCorr","JetPuID", "JesFlavorQCD", "JesBBEC1", "JesAbsolute", "JesRelativeBal", "JesRelativeSample","Jes","Jer","UnclustEn"};
-   std::vector<TString> sysJec{"JesFlavorQCD", "JesBBEC1", "JesAbsolute", "JesRelativeBal", "JesRelativeSample","Jes","Jer"};
-   std::vector<TString> sysNotWeight{"JesFlavorQCD", "JesBBEC1", "JesAbsolute", "JesRelativeBal", "JesRelativeSample","Jes","Jer","UnclustEn"};
+   std::vector<TString> channelsSys{"2l_eeInZ", "2l_mmInZ", "2l_eeOutZ", "2l_mmOutZ", "2l_em"};
+   std::vector<TString> regions{"All", "AllLepIso","2b0t","1b0t","0b0t","0b1t","1b1t","2b1t","2t"};
+   std::vector<TString> sys{"eleReco","eleId","eleIso","muReco","muId","triggerSF","pu","bcTagSfCorr","LTagSfCorr","bcTagSfUnCorr","LTagSfUnCorr","topTagSF", "JesAbsolute","JesAbsoluteYear","JesBBEC1","JesBBEC1Year","JesFlavorQCD","JesRelativeBal","JesRelativeSample","Jes","Jer","UnclustEn"};
+   std::vector<TString> sysJec{"JesAbsolute","JesAbsoluteYear","JesBBEC1","JesBBEC1Year","JesFlavorQCD","JesRelativeBal","JesRelativeSample"};
+   std::vector<TString> sysNotWeight{"JesAbsolute","JesAbsoluteYear","JesBBEC1","JesBBEC1Year","JesFlavorQCD","JesRelativeBal","JesRelativeSample","Jes","Jer","UnclustEn"};
    std::vector<TString> sysNormal{"Jes","Jer"};
    std::vector<TString> sysFA{"fakeAll","fakePt","fakeEta"};
    std::vector<TString> catTopTagSF{"top","lPb","lPnonb","nonlPb"};
    std::vector<TString> channelsTopTagSF{"E2l_em_1b","M2l_em_1b"};
    std::vector<TString> regionsTopTagSF{"all","pass","fail"};
-   const int nsrc = 6;
+   std::vector<std::string> srcnames;
+
    std::vector<float> nominalWeights;
    std::vector<float> sysDownWeights;
    std::vector<float> sysUpWeights;
@@ -4319,19 +4513,23 @@ public :
    string rochesterFile;
    string btagFile;
    string eleSF;
+   string eleSS;
    string muSF;
+   string muSFExtra;
    string puSF;
    string bSF;
    string JECFile;
    string JERFile1;
    string JERFile2;
    string jetSF;
+   string fatJetSF;
    string lepFR;
    string gLumiMask;
    unsigned int fRun;
    unsigned int lRun;
    float chargeFlipNorm;
    std::vector<JetCorrectionUncertainty*> vsrc;
+   std::vector<JetCorrectionUncertainty*> vsrc08;
    JME::JetResolutionScaleFactor uncRes;
    JME::JetResolution resolution;
 
@@ -4365,6 +4563,16 @@ public :
   std::vector<TLorentzVector*> *topObjects;
   std::vector<std::vector<jet_candidate*>> *JECsysUp;
   std::vector<std::vector<jet_candidate*>> *JECsysDown;
+  std::vector<std::vector<jet_candidate*>> *JEC08sysUp;
+  std::vector<std::vector<jet_candidate*>> *JEC08sysDown;
+  std::vector<jet_candidate*> *JER08sysUp;
+  std::vector<jet_candidate*> *JER08sysDown;
+  std::vector<jet_candidate*> *JERsysUp;
+  std::vector<jet_candidate*> *JERsysDown;
+  std::vector<jet_candidate*> *JESTotal08sysUp;
+  std::vector<jet_candidate*> *JESTotal08sysDown;
+  std::vector<jet_candidate*> *JESTotalsysUp;
+  std::vector<jet_candidate*> *JESTotalsysDown;
   std::vector<float> *MetJECsysUp;
   std::vector<float> *MetJECsysDown;
   std::vector<float> *MetPhiJECsysUp;

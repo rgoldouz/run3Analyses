@@ -4,7 +4,9 @@ jet_candidate::jet_candidate(float pt_in, float eta_in, float phi_in, float E_in
   pt_ = pt_in;
   eta_ = eta_in;
   phi_ = phi_in;
-  btag_ = isb(btag_in,year);
+  btagM_ = isbM(btag_in,year);
+  btagL_ = isbL(btag_in,year);
+
   toptag_in_=toptag_in;
 //  toptag_ = istop(toptag_in,year, mass_in);
   Wtag_ = isW(Wtag_in,year);
@@ -23,7 +25,7 @@ jet_candidate::jet_candidate(float pt_in, float eta_in, float phi_in, float E_in
 }
 
 
-int jet_candidate::isb(float btag_in , TString year){
+int jet_candidate::isbM(float btag_in , TString year) const{
   int R = 0;
   if (year == "2016" && btag_in > 0.6321) R=1;
   if (year == "2017" && btag_in > 0.4941) R=1;
@@ -32,7 +34,16 @@ int jet_candidate::isb(float btag_in , TString year){
   return R;
 }
 
-int jet_candidate::istop(float t, TString year){
+int jet_candidate::isbL(float btag_in , TString year) const{
+  int R = 0;
+  if (year == "2016" && btag_in > 0.6321) R=1;
+  if (year == "2017" && btag_in > 0.4941) R=1;
+  if (year == "2018" && btag_in > 0.1272) R=1;
+  if (year == "2024" && btag_in > 0.0246) R=1;
+  return R;
+}
+
+int jet_candidate::istop(float t, TString year) const{
   float topTagWP=0;
   if(lepFlavor_==1) topTagWP=0.85;
   if(lepFlavor_==10) topTagWP=0.86;
@@ -41,7 +52,7 @@ int jet_candidate::istop(float t, TString year){
   return R;
 }
 
-int jet_candidate::isW(float Wtag_in , TString year){
+int jet_candidate::isW(float Wtag_in , TString year) const{
   int R = 0;
   if (year == "2016" && Wtag_in > 0.918) R=1;
   if (year == "2017" && Wtag_in > 0.475) R=1;

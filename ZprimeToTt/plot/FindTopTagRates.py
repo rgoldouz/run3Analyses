@@ -128,10 +128,11 @@ file = ROOT.TFile.Open(HistAddress + nameyear + '_topTagBG.root')
 
 cats=["top","lPb","lPnonb","nonlPb"]
 channels=["E2l_em_1b","M2l_em_1b"]
+channelsName={"E2l_em_1b":"top-tag eff. (ele-containing jets).", "M2l_em_1b":"top-tag eff. (muon-containing jets)."}
 regions=["all","pass","fail"]
 regionsName=["all","pass","fail"]
-variables=["jetPt","jetMass","jetEta","jetPhi","jetLepFrac","lepPtOjetPt","jetMassPtbin1","jetMassPtbin2","jetMassPtbin3","jetMassPtbin4","jetTagScore","lepDxy","lepDz"]
-variablesName=["jetPt","jetMass","jetEta","jetPhi","jetLepFrac","lepPtOjetPt","jetMassPtbin1","jetMassPtbin2","jetMassPtbin3","jetMassPtbin4","jetTagScore","lepDxy","lepDz"]
+variables=["jetPt","jetMass","jetEta","jetPhi","jetLepFrac","lepPtOjetPt","jetTagScore","lepPt","lepEta",]
+variablesName=["jetPt","jetMass","jetEta","jetPhi","jetLepFrac","lepPtOjetPt","jetTagScore","lepPt","lepEta"]
 
 Samples = ['data.root','ttbar2l.root','ttbar1l.root','ST.root','TTX.root','nontop.root']
 SamplesName = ['Data','t#bar{t} (2l)', 't#bar{t} (1l)','ST','ttX','Non-top']
@@ -278,13 +279,17 @@ for numyear, nameyear in enumerate(year):
             H1Den_mc=Hists[nameyear][Samples[Samples.index('ttbar2l.root')]][hist_den_mc].Clone()
             H1Nom_mc=Hists[nameyear][Samples[Samples.index('ttbar2l.root')]][hist_num_mc].Clone()
             effMC = makeSafeTEfficiency(H1Nom_mc,H1Den_mc)
-            drawEfficiencyPlot([effData,effMC],["Data", "MC"],namevar,nameyear+"_"+namech+"_eff_"+namevar)
+            drawEfficiencyPlot([effData,effMC],["Data", "MC"],"topTagging",namevar,nameyear+"_"+namech+"_eff_"+namevar, channelsName[namech])
+            mySF=getScaleFactor(effData, effMC, nameyear+"_"+namech+"_"+namevar)
+            SFhists.append(mySF)            
             #comparePlotWithRatio([H1Nom_mc,H1Nom],["MC", "Data"],namech+"_"+namevar, namevar)            
             #comparePlot(Shapes,ShapesName,"shapesFail_"+namech+"_"+namevar, namevar)
 myfile = ROOT.TFile( 'topTagSF.root', 'RECREATE')
 for H in SFhists:
     H.Write()
 myfile.Close()
+
+os.system('tar -cvf eff.tar eff')
 ###for numyear, nameyear in enumerate(year):
 ###    for numvar, namevar in enumerate(variablesTtag):
 ###        HH=[]

@@ -19,7 +19,7 @@ TGaxis.SetMaxDigits(2)
 
 #year=['2016preVFP', '2016postVFP', '2017','2018']
 year=['2024']
-regions=["All", "AllLepIso","2b0t","1b0t","0b0t","0b1t","1b1t","2b1t","2t","1b1tMttG600","2tMttG600",]
+regions=["All", "AllLepIso","2b0t","1b0t","0b0t","0b1t","1b1t","2b1t","2t"]
 regionsName=["All","AllLepIso", "2b0t","1b0t","0b0t","0b1t","1b1t","2b1t","2t"]
 channels=["2l_eeInZ", "2l_mmInZ", "2l_eeOutZ", "2l_mmOutZ", "2l_em"]
 channelsFake=["2lssEE_LF", "2lssEE_FF", "2lssEM_LF", "2lssEM_FF","2lssMM_LF", "2lssMM_FF", "3lonZ_LLF", "3lonZ_LFF","3lonZ_FFF","3loffZhigh_LLF", "3loffZhigh_LFF","3loffZhigh_FFF", "3loffZlow_LLF", "3loffZlow_LFF","3loffZlow_FFF"]
@@ -1444,8 +1444,13 @@ def getScaleFactor(effData, effMC, name="hSF"):
     return hSF
 
 
-def drawEfficiencyPlot(eff_list, names, varname="v", out_name="efficiency_plot",
+def drawEfficiencyPlot(eff_list, names, folder="eff",varname="v", out_name="efficiency_plot", tex="",
                        y_min=0.0, y_max=1.1, sf_min=0.7, sf_max=1.1):
+
+    if not os.path.exists("eff"):
+       os.makedirs("eff")    
+    if not os.path.exists("eff/"+folder):
+       os.makedirs("eff/"+folder)       
 
     for name, eff in zip(names, eff_list):
         print(f"[DEBUG] Dataset: {name}")
@@ -1480,11 +1485,17 @@ def drawEfficiencyPlot(eff_list, names, varname="v", out_name="efficiency_plot",
     pad2.Draw()
 
     graphs = []
-    legend = ROOT.TLegend(0.65, 0.70, 0.90, 0.88)
+    legend = ROOT.TLegend(0.2, 0.2, 0.5, 0.5)
     legend.SetBorderSize(0)
     legend.SetFillStyle(0)
     legend.SetTextFont(43)
     legend.SetTextSize(18)
+
+    Label = ROOT.TLatex(0.38,0.53,tex)
+    Label.SetTextSize(0.035)
+    Label.SetNDC()
+    Label.SetTextFont(61)
+    Label.Draw()
 
     for i, eff in enumerate(eff_list):
         gr = eff.CreateGraph()
@@ -1520,6 +1531,8 @@ def drawEfficiencyPlot(eff_list, names, varname="v", out_name="efficiency_plot",
     h_frame1.GetXaxis().SetTitleSize(0)
 
     h_frame1.Draw()
+    h_frame1.Draw("AXISSAMEY+")
+    h_frame1.Draw("AXISSAMEX+")    
 
     for gr in graphs:
         gr.Draw("PZ SAME")
@@ -1553,7 +1566,7 @@ def drawEfficiencyPlot(eff_list, names, varname="v", out_name="efficiency_plot",
     hSF.GetXaxis().SetTitle(varname)
     hSF.GetXaxis().SetTitleFont(43)
     hSF.GetXaxis().SetTitleSize(22)
-    hSF.GetXaxis().SetTitleOffset(3.2)
+    hSF.GetXaxis().SetTitleOffset(1.2)
     hSF.GetXaxis().SetLabelFont(43)
     hSF.GetXaxis().SetLabelSize(18)
 
@@ -1566,12 +1579,14 @@ def drawEfficiencyPlot(eff_list, names, varname="v", out_name="efficiency_plot",
     ref_line.Draw("SAME")
 
     hSF.Draw("E0 P SAME")
+    hSF.Draw("AXISSAMEY+")
+    hSF.Draw("AXISSAMEX+")    
 
     pad1.Update()
     pad2.Update()
     canvas.Update()
-    canvas.SaveAs(f"{out_name}.png")
-    canvas.SaveAs(f"{out_name}.pdf")
+    canvas.SaveAs(f"eff/{folder}/{out_name}.png")
+    canvas.SaveAs(f"eff/{folder}/{out_name}.pdf")
 
     canvas.h_frame1 = h_frame1
     canvas.graphs = graphs

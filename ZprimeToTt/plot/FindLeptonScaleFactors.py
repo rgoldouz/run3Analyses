@@ -39,6 +39,7 @@ def eff(h,wp,name):
 SFhists=[]
 nameyear='2024'
 leptonEffType=["mu_dxydz","mu_trigger","mu_iso","ele_triggerSeeded","ele_triggerUnseeded","ele_iso"]
+leptonEffName={"mu_dxydz":'Muon dxy+dz eff.', "mu_trigger":'Muon trigger eff.', "mu_iso":'Muon isolation eff.', "ele_triggerSeeded":'Electron trigger eff. (L1 seeded)',"ele_triggerUnseeded":'Electron trigger eff. (L1 unseeded)',"ele_iso":'Electron isolation eff.'}
 leptonEffvars = ["leptonEffPt","leptonEffEta"]
 fileData = ROOT.TFile.Open(HistAddress + nameyear + '_data.root')
 fileMC = ROOT.TFile.Open(HistAddress + nameyear + '_DY.root')
@@ -51,8 +52,8 @@ for var in leptonEffvars:
         effMC = ROOT.TEfficiency(effMC_num,effMC_den)
         effData = ROOT.TEfficiency(effData_num,effData_den)
 #        comparePlotWithRatio([effData,effMC],["Data", "MC"],eff+"_"+var, var)
-        drawEfficiencyPlot([effData,effMC],["Data", "MC"],var,nameyear+"_"+eff+"_"+var)
-        mySF=getScaleFactorOLD(effData, effMC, nameyear+"_"+eff+"_"+var)
+        drawEfficiencyPlot([effData,effMC],["Data", "MC"],"lepton",var,nameyear+"_"+eff+"_"+var, leptonEffName[eff])
+        mySF=getScaleFactor(effData, effMC, nameyear+"_"+eff+"_"+var)
         SFhists.append(mySF)
 
 
@@ -80,3 +81,6 @@ myfile = ROOT.TFile( 'lepSF.root', 'RECREATE')
 for H in SFhists:
     H.Write()
 myfile.Close()    
+
+
+os.system('tar -cvf eff.tar eff')

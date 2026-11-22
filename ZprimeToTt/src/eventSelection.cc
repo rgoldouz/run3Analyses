@@ -1,7 +1,6 @@
 #include "MyAnalysis.h"
 #include "JigsawRecTZFCNC.h"
 #include "JigsawRecTHFCNC.h"
-#include "Utils.h"
 
 float MyAnalysis::recoTT(TLorentzVector& recoTop1, TLorentzVector& recoTop2, const lepton_candidate* l1, const lepton_candidate* l2, int ntjet, TString year){
   float mass;	
@@ -19,7 +18,7 @@ float MyAnalysis::recoTT(TLorentzVector& recoTop1, TLorentzVector& recoTop2, con
     lep1=l1->p4_;
     lep2=l2->p4_;	  
     for(int i=0;i<selectedJets->size();i++){
-      if((*selectedJets)[i]->btag_){
+      if((*selectedJets)[i]->btagM_){
 	if(bjet1.Pt()==0){      
           bjet1 = (*selectedJets)[i]->p4_;
 	}
@@ -53,7 +52,7 @@ float MyAnalysis::recoTT(TLorentzVector& recoTop1, TLorentzVector& recoTop2, con
 
     bool found_bjet=false;
     for(int i=0;i<selectedJets->size();i++){
-      if(!(*selectedJets)[i]->btag_) continue;
+      if(!(*selectedJets)[i]->btagM_) continue;
       bjet2 = (*selectedJets)[i]->p4_;
       break;
     }
@@ -95,34 +94,177 @@ float MyAnalysis::recoTT(TLorentzVector& recoTop1, TLorentzVector& recoTop2, con
   return mass;
 }  
 
+bool MyAnalysis::classifyEvent(
+    const std::vector<lepton_candidate*>& leptons,
+    const std::vector<jet_candidate*>& jets04,
+    const std::vector<jet_candidate*>& jets08,
+    float metPt,
+    float metPhi,
+    const std::string& year,
+    std::vector<int>& reg,
+    std::vector<int>& allCh,
+    bool& dyInZPass,
+    EventVars& ev
+) {
+  resetVecInt(reg);
+  resetVecInt(allCh);
+  dyInZPass = false;
+  ev = EventVars{}; // Reset all observable fields to defaults
 
-int MyAnalysis::findRegion(std::vector<jet_candidate*> *J, int ch, int chFA){
-  int reg=-1;
-  int nB=0;
-  TString C="";
-  if (chFA<30) C=channelsFA[chFA];
-  if (ch<30) C=channels[ch];
-  for (UInt_t l=0;l<J->size();l++){
-    if((*J)[l]->btag_) nB++;
+  // 1. Check dilepton baseline requirements
+  if (leptons.size() != 2) return false;
+
+  const lepton_candidate* lep0 = leptons[0];
+  const lepton_candidate* lep1 = leptons[1];
+  const TLorentzVector p4ll = lep0->p4_ + lep1->p4_;
+
+  ev.lep1Pt  = lep0->pt_;  ev.lep1Eta = lep0->eta_; ev.lep1Phi = lep0->phi_;
+  ev.lep2Pt  = lep1->pt_;  ev.lep2Eta = lep1->eta_; ev.lep2Phi = lep1->phi_;
+  ev.llM     = p4ll.M();
+  ev.llPt    = p4ll.Pt();
+  ev.llDr    = deltaR(lep0->eta_, lep0->phi_, lep1->eta_, lep1->phi_);
+  ev.llDphi  = std::abs(deltaPhi(lep0->phi_, lep1->phi_));
+  ev.sumCharge  = lep0->charge_ + lep1->charge_;
+  ev.sumFlavour = lep0->lep_    + lep1->lep_;
+
+  if (ev.llDr < 0.8 || ev.llM < 20.0 || lep0->pt_ < 55.0) {
+    return false;
   }
-  NbTag=nB;
-  NnonbTag=J->size()-nB;
-  if(nB==0){
-    reg=0;
-  }  
-  else if(nB==1){
-    if (C.Contains("2l")) {
-      if(J->size()<=3) reg=1;
-      else reg=2;
-    }
-    else{
-      if(J->size()==1) reg=1;
-      else reg=2;
+
+  // 2. Determine dilepton channel & Z-window
+  const bool ee = (ev.sumFlavour == 2);
+  const bool em = (ev.sumFlavour == 11);
+  const bool mm = (ev.sumFlavour == 20);
+  const bool inZWindow = (76.0 < ev.llM && ev.llM < 106.0);
+  dyInZPass = (ee && inZWindow) || (mm && inZWindow) || em;
+
+  if (ee) {
+    const char* ch = dyInZPass ? "2l_eeInZ" : "2l_eeOutZ";
+    allCh[0] = getVecPos(channels, ch);
+  } else if (mm) {
+    const char* ch = dyInZPass ? "2l_mmInZ" : "2l_mmOutZ";
+    allCh[0] = getVecPos(channels, ch);
+  } else if (em) {
+    allCh[0] = getVecPos(channels, "2l_em");
+  }
+
+  // 3. Count b-tagged AK4 jets
+  int nbjet = 0;
+  for (const auto* jet : jets04) {
+    if (jet->btagM_) {
+      ++nbjet;
     }
   }
-  else reg=3;
-  return reg;
+  ev.njet   = static_cast<float>(jets04.size());
+  ev.njet08 = static_cast<float>(jets08.size());
+  ev.nbjet  = static_cast<float>(nbjet);
+
+  // 4. Find highest top-tag score & count top-tagged AK8 jets
+  int ntjet = 0;
+  int tTagIndex = -1;
+  float tagProb = -1.f;
+  bool lep0IntJet = false;
+  bool lep1IntJet = false;
+
+  for (size_t i = 0; i < jets08.size(); ++i) {
+    auto* jet = jets08[i];
+    if (jet->lepFlavor_ <= 0) continue;
+
+    if (jet->topTagBDT_ > tagProb) {
+      tagProb = jet->topTagBDT_;
+      tTagIndex = static_cast<int>(i);
+    }
+
+    if (jet->istop(jet->topTagBDT_, year)) {
+      ++ntjet;
+      if (deltaR(lep0->eta_, lep0->phi_, jet->eta_, jet->phi_) < 0.8) lep0IntJet = true;
+      if (deltaR(lep1->eta_, lep1->phi_, jet->eta_, jet->phi_) < 0.8) lep1IntJet = true;
+    }
+  }
+  ev.ntTagjet08 = static_cast<float>(ntjet);
+  ev.tTagIndex  = tTagIndex;
+
+  // 5. Check lepton isolation (must not overlap with a top-tagged AK8 jet)
+  auto isIsolated = [&](const lepton_candidate* lep, bool overlapsTopJet) -> bool {
+    if (overlapsTopJet) return false;
+    if (lep->lep_ == 1)  return Electron_miniPFRelIso_all[lep->indice_] < 0.2;
+    if (lep->lep_ == 10) return Muon_tkIsoId[lep->indice_] >= 1;
+    return false;
+  };
+
+  const bool lep0Iso = isIsolated(lep0, lep0IntJet);
+  const bool lep1Iso = isIsolated(lep1, lep1IntJet);
+
+  // 6. Activate matching regions
+  auto setRegion = [&](const std::string& name) {
+    int idx = getVecPos(regions, name);
+    if (idx >= 0 && idx < static_cast<int>(reg.size())) {
+      reg[idx] = idx;
+    }
+  };
+
+  setRegion("All");
+  if (lep0Iso && lep1Iso) {
+    setRegion("AllLepIso");
+    if (ntjet == 0) {
+      if (nbjet == 0) setRegion("0b0t");
+      else if (nbjet == 1) setRegion("1b0t");
+      else if (nbjet == 2) setRegion("2b0t");
+    }
+  }
+
+  if (ntjet == 1 && (lep0Iso || lep1Iso)) {
+    if (nbjet == 0) setRegion("0b1t");
+    else if (nbjet == 1) setRegion("1b1t");
+    else if (nbjet == 2) setRegion("2b1t");
+  }
+
+  if (ntjet == 2) {
+    setRegion("2t");
+  }
+
+  // 7. Populate remaining EventVars observables (MET, ttbar reco, leading clean jet, top-tag jet)
+  ev.Met      = metPt;
+  ev.MetPhi   = metPhi;
+  ev.nVtx     = PV_npvs;
+  ev.nVtxGood = PV_npvsGood;
+  ev.rho      = Rho_fixedGridRhoFastjetAll;
+
+  TLorentzVector recoTop1, recoTop2;
+  ev.ttM  = recoTT(recoTop1, recoTop2, lep0, lep1, ntjet, year);
+  ev.ttDY = std::abs(recoTop1.Rapidity() - recoTop2.Rapidity());
+
+  if (!jets08.empty() &&
+      deltaR(lep0->eta_, lep0->phi_, jets08[0]->eta_, jets08[0]->phi_) > 0.8 &&
+      deltaR(lep1->eta_, lep1->phi_, jets08[0]->eta_, jets08[0]->phi_) > 0.8) {
+    ev.hasCleanJet1 = true;
+    ev.jet1Pt  = jets08[0]->pt_;
+    ev.jet1Eta = jets08[0]->eta_;
+    ev.jet1Phi = jets08[0]->phi_;
+  }
+
+  if (tTagIndex >= 0) {
+    const auto* tJet = jets08[tTagIndex];
+    ev.tTagFlavor = tJet->lepFlavor_;
+    ev.t1Prob     = tJet->topTagBDT_;
+    ev.t1Mass     = tJet->mass_;
+    ev.t1Pt       = tJet->pt_;
+    ev.t1Eta      = tJet->eta_;
+    if (ev.tTagFlavor == 1) {
+      ev.t1PtlOptJ = Electron_pt[tJet->lepIndex_] / tJet->pt_;
+      ev.t1Eff     = FatJet_chEmEF[tJet->indice_];
+    } else if (ev.tTagFlavor == 10) {
+      ev.t1PtlOptJ = Muon_pt[tJet->lepIndex_] / tJet->pt_;
+      ev.t1Eff     = FatJet_muEF[tJet->indice_];
+      ev.t1MuonDxy = std::abs(Muon_dxy[tJet->lepIndex_]);
+      ev.t1MuonDz  = std::abs(Muon_dz[tJet->lepIndex_]);
+    }
+  }
+
+  return true;
 }
+
+
 
 void MyAnalysis::evaluateTopSys(){
 //Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "my_model");
@@ -196,7 +338,7 @@ void MyAnalysis::evaluateMVA(std::vector<jet_candidate*> *J, std::vector<lepton_
 //
 //  int nB=0;
 //  for (UInt_t l=0;l<J->size();l++){
-//    if((*J)[l]->btag_) nB++;
+//    if((*J)[l]->btagM_) nB++;
 //  }
 //
 //  if(Z->size()>0){
@@ -231,7 +373,7 @@ void MyAnalysis::evaluateMVA(std::vector<jet_candidate*> *J, std::vector<lepton_
 //   bt_tZFCNC.SetPtEtaPhiM(0,0,0,0); nut_tZFCNC.SetPtEtaPhiM(0,0,0,0);
 //   hU_tHFCNC.SetPtEtaPhiM(0,0,0,0); hD_tHFCNC.SetPtEtaPhiM(0,0,0,0); met_tHFCNC.SetPtEtaPhiM(0,0,0,0); tB_tHFCNC.SetPtEtaPhiM(0,0,0,0);
 //   for (UInt_t l=0;l<J->size();l++){
-//     if((*J)[l]->btag_){
+//     if((*J)[l]->btagM_){
 //       tB_tHFCNC=(*J)[l]->p4_;
 //       bt_tZFCNC.SetPtEtaPhiM((*J)[l]->pt_,(*J)[l]->eta_,(*J)[l]->phi_,0);
 //       bIndex=l;
@@ -277,7 +419,7 @@ void MyAnalysis::evaluateMVA(std::vector<jet_candidate*> *J, std::vector<lepton_
 //  if(J->size()>0){
 //    MVA_jet1Pt=(*J)[0]->pt_;
 //   for (UInt_t l=0;l<J->size();l++){
-//     if((*J)[l]->btag_){
+//     if((*J)[l]->btagM_){
 //       MVA_bJetPt=(*J)[l]->pt_;
 //       MVA_bJetEta=(*J)[l]->eta_;
 //       break;

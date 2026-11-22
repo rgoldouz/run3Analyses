@@ -31,6 +31,7 @@
 #include <random>
 #include <typeinfo>
 #include "TVector3.h"
+#include "Utils.h"
 
 double dR(double eta1, double phi1, double eta2, double phi2);
 void displayProgress(long current, long max);
@@ -99,4 +100,11 @@ bool passAK4PuppiJetID(float neHEF,
 
 
 int getIndex(std::vector<TString> words, std::string target);
+
+bool isLastCopy(int statusFlags);
+void resetVecIntofInt(std::vector<std::vector<int>> &K);
+void resetVecInt(std::vector<int> &K);
+void resetVecFloat(std::vector<float> &K);
+void resetVecFloatOfFloat(std::vector<std::vector<float>> &K);
+
 #endif

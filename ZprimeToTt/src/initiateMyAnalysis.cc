@@ -45,25 +45,23 @@
     {"nVtxGood",                           {23,      sizeof(binsnVtx)/sizeof(double) - 1, binsnVtx}},
     {"RhoFixedGridRhoFastjetAllBeforePur", {24,      sizeof(binsnVtx)/sizeof(double) - 1, binsnVtx}},
     {"RhoFixedGridRhoFastjetAll",          {25,      sizeof(binsnVtx)/sizeof(double) - 1, binsnVtx}},
-    {"njet08LowPu",                        {26,      sizeof(binsnJets)/sizeof(double) - 1, binsnJets}},
-    {"njet08HighPu",                       {27,      sizeof(binsnJets)/sizeof(double) - 1, binsnJets}},
-    {"t1MuonPt",                           {28,      sizeof(binsPtH)/sizeof(double) - 1, binsPtH}},
-    {"t1MuonEta",                          {29,      sizeof(binsEta)/sizeof(double) - 1, binsEta}},
-    {"t1MuonMass",                         {30,      sizeof(binsPtM)/sizeof(double) - 1, binsPtM}},
-    {"t1MuonPtlOptJ",                      {31,      sizeof(binProb)/sizeof(double) - 1, binProb}},
-    {"t1MuonProb",                         {32,      sizeof(binProb)/sizeof(double) - 1, binProb}},
-    {"t1MuonMuEF",                         {33,      sizeof(binProb)/sizeof(double) - 1, binProb }},
-    {"t1MuonDxy",                          {34,      sizeof(binsDxyDz)/sizeof(double) - 1, binsDxyDz }},
-    {"t1MuonDz",                           {35,      sizeof(binsDxyDz)/sizeof(double) - 1, binsDxyDz }},
-    {"t1ElePt",                            {36,      sizeof(binsPtH)/sizeof(double) - 1, binsPtH}},
-    {"t1EleEta",                           {37,      sizeof(binsEta)/sizeof(double) - 1, binsEta}},
-    {"t1EleMass",                          {38,      sizeof(binsPtM)/sizeof(double) - 1, binsPtM}},
-    {"t1ElePtlOptJ",                       {39,      sizeof(binProb)/sizeof(double) - 1, binProb}},
-    {"t1EleProb",                          {40,      sizeof(binProb)/sizeof(double) - 1, binProb}},
-    {"t1EleChEmEF",                        {41,      sizeof(binProb)/sizeof(double) - 1, binProb }},    
-    {"t1llMZw",                            {42,      sizeof(binsMz)/sizeof(double) - 1, binsMz}},   
-    {"ttM",                                {43,      sizeof(binsMtt)/sizeof(double) - 1, binsMtt}},       
-    {"ttDY",                               {44,      sizeof(binsDYtt)/sizeof(double) - 1, binsDYtt}}, 
+    {"t1MuonPt",                           {26,      sizeof(binsPtH)/sizeof(double) - 1, binsPtH}},
+    {"t1MuonEta",                          {27,      sizeof(binsEta)/sizeof(double) - 1, binsEta}},
+    {"t1MuonMass",                         {28,      sizeof(binsPtM)/sizeof(double) - 1, binsPtM}},
+    {"t1MuonPtlOptJ",                      {29,      sizeof(binProb)/sizeof(double) - 1, binProb}},
+    {"t1MuonProb",                         {30,      sizeof(binProb)/sizeof(double) - 1, binProb}},
+    {"t1MuonMuEF",                         {31,      sizeof(binProb)/sizeof(double) - 1, binProb }},
+    {"t1MuonDxy",                          {32,      sizeof(binsDxyDz)/sizeof(double) - 1, binsDxyDz }},
+    {"t1MuonDz",                           {33,      sizeof(binsDxyDz)/sizeof(double) - 1, binsDxyDz }},
+    {"t1ElePt",                            {34,      sizeof(binsPtH)/sizeof(double) - 1, binsPtH}},
+    {"t1EleEta",                           {35,      sizeof(binsEta)/sizeof(double) - 1, binsEta}},
+    {"t1EleMass",                          {36,      sizeof(binsPtM)/sizeof(double) - 1, binsPtM}},
+    {"t1ElePtlOptJ",                       {37,      sizeof(binProb)/sizeof(double) - 1, binProb}},
+    {"t1EleProb",                          {38,      sizeof(binProb)/sizeof(double) - 1, binProb}},
+    {"t1EleChEmEF",                        {39,      sizeof(binProb)/sizeof(double) - 1, binProb }},    
+    {"t1llMZw",                            {40,      sizeof(binsMz)/sizeof(double) - 1, binsMz}},   
+    {"ttM",                                {41,      sizeof(binsMtt)/sizeof(double) - 1, binsMtt}},       
+    {"ttDY",                               {42,      sizeof(binsDYtt)/sizeof(double) - 1, binsDYtt}}, 
    };
 
       const std::map<TString, std::tuple<int, int, const double*>> MyAnalysis::varsFA =
@@ -93,7 +91,7 @@
 
    const std::map<TString, std::tuple<int, int, const double*>> MyAnalysis::varsFullSys =
    {
-    {"MVATC",                          {0,      sizeof(binsMVA)/sizeof(double) - 1, binsMVA}},
+    {"ttM",                            {0,      sizeof(binsMtt)/sizeof(double) - 1, binsMtt}},
    };
 
 void MyAnalysis::initiateHists(TString data,string year, bool ifSys){
@@ -227,6 +225,7 @@ void MyAnalysis::initiateHists(TString data,string year, bool ifSys){
       }
     }
 
+    //HistsSysUp/Down is used for the final observable and inludes all uncertainties
     HistsSysUp.resize(channelsSys.size());
     for (int i=0;i<channelsSys.size();++i){
       HistsSysUp[i].resize(regions.size());
@@ -269,7 +268,7 @@ void MyAnalysis::initiateHists(TString data,string year, bool ifSys){
         }
       }
     }
-
+    //HistsNormalSysUp is used for those uncertainties that are not varied simply using weights
     HistsNormalSysUp.resize(channelsSys.size());
     for (int i=0;i<channelsSys.size();++i){
       HistsNormalSysUp[i].resize(regions.size());
@@ -314,6 +313,7 @@ void MyAnalysis::initiateHists(TString data,string year, bool ifSys){
       }
     }
 
+    //theory uncertainties are saved only for the main observable
     HistsTh.resize(channelsSys.size());
     for (int i=0;i<channelsSys.size();++i){
       HistsTh[i].resize(regions.size());
@@ -334,6 +334,7 @@ void MyAnalysis::initiateHists(TString data,string year, bool ifSys){
       }
     }
   }
+
   cout<<"All histograms are initiated"<<endl;
   tree_out = new TTree("topTag","Top tagging analysis") ;
   tree_out->Branch("jetPt"      , &jetPt_ , "jetPt/F" ) ;
@@ -353,7 +354,6 @@ void MyAnalysis::initiateHists(TString data,string year, bool ifSys){
 void MyAnalysis::inputs(TString data,string year){
   string sourceAddress="/groups/mhildret/rgoldouz/run3Analyses/ZprimeToTt/";	
   ROOT::DisableImplicitMT();
-  const char* srcnames[nsrc] = {"FlavorQCD", "BBEC1", "Absolute", "RelativeBal", "RelativeSample_2016","Total"};
   string yearName;
   string yearNameS;
   yearName=year;
@@ -772,10 +772,23 @@ void MyAnalysis::inputs(TString data,string year){
 // /cvmfs/cms-griddata.cern.ch/cat/metadata/
 // https://cms-analysis-corrections.docs.cern.ch/#24cdereprocessingfghiprompt-summer24 	  
     eleSF = sourceAddress + "input/Run3SF/EGM/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/latest/electron.json.gz";
+    eleSS =  sourceAddress + "input/Run3SF/EGM/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/latest/electronSS_EtDependent.json.gz";
+    muSFExtra = sourceAddress + "input/Run3SF/MUO/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/latest/muon_Z.json.gz";
     muSF = sourceAddress + "input/Run3SF/MUO/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/latest/muon_HighPt.json.gz";
     puSF = sourceAddress + "input/Run3SF/LUM/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/latest/puWeights_CDEFGHI.json.gz";
     bSF = sourceAddress + "input/Run3SF/BTV/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/latest/btagging.json.gz";
-    jetSF= sourceAddress + "input/Run3SF/JME/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/latest/fatJet_jerc.json.gz";
+    jetSF= sourceAddress + "input/Run3SF/JME/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/latest/jet_jerc.json.gz";
+    fatJetSF= sourceAddress + "input/Run3SF/JME/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/latest/fatJet_jerc.json.gz";
+    JECFile = "/users/rgoldouz/FCNC/NanoAnalysis/input/Summer19UL18_V5_MC/RegroupedV2_Summer19UL18_V5_MC_UncertaintySources_AK4PFchs.txt";   
+    srcnames = {
+                  "CMS_scale_j_Absolute",
+                  "CMS_scale_j_Absolute_2024",
+                  "CMS_scale_j_BBEC1",
+                  "CMS_scale_j_BBEC1_2024",
+                  "CMS_scale_j_FlavorQCD",
+                  "CMS_scale_j_RelativeBal",
+                  "CMS_scale_j_RelativeSample_2024"};//,                  "CMS_scale_j_Total"};
+
     TFile *Map2024 = new TFile("/groups/mhildret/rgoldouz/run3Analyses/ZprimeToTt/input/jet_veto_maps/Summer24Prompt24_V1/Summer24Prompt24_RunBCDEFGHI.root");
     TH2F* htemp = (TH2F*)Map2024->Get("jetvetomap_all");
     jetVetoMaps_H = (TH2F*)htemp->Clone("jetVetoMaps_H_clone");
@@ -805,12 +818,20 @@ void MyAnalysis::inputs(TString data,string year){
   csetFileEleSF = CorrectionSet::from_file(eleSF);
   csetEleIdReco = csetFileEleSF->at("Electron-ID-SF");
 
+  csetFileElectronSS = CorrectionSet::from_file(eleSS);
+  csetElectronScale = csetFileElectronSS->compound().at("Scale");
+  csetElectronSmear = csetFileElectronSS->at("SmearAndSyst");
+
   csetFileMuSF = CorrectionSet::from_file(muSF);
   csetMuReco = csetFileMuSF->at("NUM_GlobalMuons_DEN_TrackerMuonProbes");
   csetMuId = csetFileMuSF->at("NUM_HighPtID_DEN_GlobalMuonProbes");
-//  NUM_Mu50_or_CascadeMu100_or_HighPtTkMu100_DEN_CutBasedIdGlobalHighPt_and_TkIsoLoose
   csetMuIso = csetFileMuSF->at("NUM_probe_AbsTkIso_DEN_HighPtProbes");
   csetMuTrig = csetFileMuSF->at("NUM_HLT_DEN_HighPtLooseRelIsoProbes");
+
+  csetFileMuSFExtra = CorrectionSet::from_file(muSFExtra);
+  csetMuIsoExtra = csetFileMuSFExtra->at("NUM_LoosePFIso_DEN_TightID");
+  csetMuIdExtra = csetFileMuSFExtra->at("NUM_TightID_DEN_TrackerMuons");
+  csetMuTriggerExtra = csetFileMuSFExtra->at("NUM_IsoMu24_or_Mu50_or_CascadeMu100_or_HighPtTkMu100_DEN_CutBasedIdMedium_and_PFIsoTight");
 
   csetFilePuSF = CorrectionSet::from_file(puSF);
   csetPu = csetFilePuSF->at("Collisions24_CDEFGHI_goldenJSON");  
@@ -819,10 +840,16 @@ void MyAnalysis::inputs(TString data,string year){
   csetLightJetSF = csetFilebSF->at("UParTAK4_light");
   csetBcJetSF = csetFilebSF->at("UParTAK4_mujets");
 
-  csetFileFatJetSF = CorrectionSet::from_file(jetSF);
+  csetFileFatJetSF = CorrectionSet::from_file(fatJetSF);
   csetFatJetRes = csetFileFatJetSF->at("Summer24Prompt24_JRV2_MC_PtResolution_AK8PFPuppi");
   csetFatJetResSF = csetFileFatJetSF->at("Summer24Prompt24_JRV2_MC_ScaleFactor_AK8PFPuppi");
   csetFatJetResSFUnc = csetFileFatJetSF->at("Summer24Prompt24_JRV2_MC_SFUncertainty_AK8PFPuppi");
+
+  csetFileJetSF = CorrectionSet::from_file(jetSF);
+  csetJetRes = csetFileJetSF->at("Summer24Prompt24_JRV2_MC_PtResolution_AK4PFPuppi");
+  csetJetResSF = csetFileJetSF->at("Summer24Prompt24_JRV2_MC_ScaleFactor_AK4PFPuppi");
+  csetJetResSFUnc = csetFileJetSF->at("Summer24Prompt24_JRV2_MC_SFUncertainty_AK4PFPuppi");  
+
 //  csetFilePDFScale = CorrectionSet::from_file("/users/rgoldouz/FCNC/NanoAnalysis/bin/lhe_weight_sums.json");
 //  csetPDF = csetFilePDFScale->at("pdf_weight_sums");
 //  csetScale = csetFilePDFScale->at("qcd_scale_weight_sums");
@@ -849,116 +876,10 @@ void MyAnalysis::inputs(TString data,string year){
   readerMVAtopTagMu->AddVariable( "lepIso",       &MVA_lepIso    );
   readerMVAtopTagMu->AddVariable( "jetSubJet_btagUParTAK4B",       &MVA_jetSubJet_btagUParTAK4B    );
   readerMVAtopTagMu->BookMVA( "BDT::BDT", sourceAddress + "MVA/tmp_TMVAClassification_topTag_mu/dataset/weights/TMVAMulticlass_topTag_mu_BDT.weights.xml");
-//  readerMVA3loffZ_TC = new TMVA::Reader( "!Color:!Silent" );
-//  readerMVA3loffZ_TC->AddVariable( "lep1Pt",       &MVA_lep1Pt    );
-//  readerMVA3loffZ_TC->AddVariable( "lep2Pt",       &MVA_lep2Pt    );
-//  readerMVA3loffZ_TC->AddVariable( "lep3Pt",       &MVA_lep3Pt    );
-//  readerMVA3loffZ_TC->AddVariable( "jet1Pt",       &MVA_jet1Pt    );
-//  readerMVA3loffZ_TC->AddVariable( "bJetPt",       &MVA_bJetPt    );
-//  readerMVA3loffZ_TC->AddVariable( "llDr",         &MVA_llDr    );
-//  readerMVA3loffZ_TC->AddVariable( "llDphi",       &MVA_llDphi    );
-//  readerMVA3loffZ_TC->AddVariable( "tZ_topMass",   &MVA_tZ_topMass    );
-//  readerMVA3loffZ_TC->AddVariable( "tZ_ZMass",     &MVA_tZ_ZMass    );
-//  readerMVA3loffZ_TC->AddVariable( "tZ_WtopMass",  &MVA_tZ_WtopMass    );
-//  readerMVA3loffZ_TC->AddVariable( "tZ_ZPt",       &MVA_tZ_ZPt    );
-//  readerMVA3loffZ_TC->AddVariable( "tZ_ZEta",      &MVA_tZ_ZEta    );
-//  readerMVA3loffZ_TC->AddVariable( "tZ_topPt",     &MVA_tZ_topPt    );
-//  readerMVA3loffZ_TC->AddVariable( "tZ_topEta",    &MVA_tZ_topEta    );
-//  readerMVA3loffZ_TC->AddVariable( "nJets",        &MVA_nJets    );
-//  readerMVA3loffZ_TC->BookMVA( "BDT::BDT", "/users/rgoldouz/FCNC/NanoAnalysis/MVA/tmp_TMVAClassification_TC_3loffZ/dataset/weights/TMVAMulticlass_TC_3loffZ_BDT.weights.xml");
-//
-//  readerMVA3lonZ_TU = new TMVA::Reader( "!Color:!Silent" );
-//  readerMVA3lonZ_TU->AddVariable( "lep1Pt",       &MVA_lep1Pt    );
-//  readerMVA3lonZ_TU->AddVariable( "lep2Pt",       &MVA_lep2Pt    );
-//  readerMVA3lonZ_TU->AddVariable( "lep3Pt",       &MVA_lep3Pt    );
-//  readerMVA3lonZ_TU->AddVariable( "jet1Pt",       &MVA_jet1Pt    );
-//  readerMVA3lonZ_TU->AddVariable( "bJetPt",       &MVA_bJetPt    );
-//  readerMVA3lonZ_TU->AddVariable( "llDr",         &MVA_llDr    );
-//  readerMVA3lonZ_TU->AddVariable( "llDphi",       &MVA_llDphi    );
-//  readerMVA3lonZ_TU->AddVariable( "tZ_topMass",   &MVA_tZ_topMass    );
-//  readerMVA3lonZ_TU->AddVariable( "tZ_WtopMass",  &MVA_tZ_WtopMass    );
-//  readerMVA3lonZ_TU->AddVariable( "tZ_ZPt",       &MVA_tZ_ZPt    );
-//  readerMVA3lonZ_TU->AddVariable( "tZ_ZEta",      &MVA_tZ_ZEta    );
-//  readerMVA3lonZ_TU->AddVariable( "tZ_topPt",     &MVA_tZ_topPt    );
-//  readerMVA3lonZ_TU->AddVariable( "tZ_topEta",    &MVA_tZ_topEta    );
-//  readerMVA3lonZ_TU->AddVariable( "nJets",        &MVA_nJets    );
-//  readerMVA3lonZ_TU->BookMVA( "BDT::BDT", "/users/rgoldouz/FCNC/NanoAnalysis/MVA/tmp_TMVAClassification_TUTC_3lonZ/dataset/weights/TMVAMulticlass_TUTC_3lonZ_BDT.weights.xml");  
-//  readerMVA3lonZ_TC = new TMVA::Reader( "!Color:!Silent" );
-//  readerMVA3lonZ_TC->AddVariable( "lep1Pt",       &MVA_lep1Pt    );
-//  readerMVA3lonZ_TC->AddVariable( "lep2Pt",       &MVA_lep2Pt    );
-//  readerMVA3lonZ_TC->AddVariable( "lep3Pt",       &MVA_lep3Pt    );
-//  readerMVA3lonZ_TC->AddVariable( "jet1Pt",       &MVA_jet1Pt    );
-//  readerMVA3lonZ_TC->AddVariable( "bJetPt",       &MVA_bJetPt    );
-//  readerMVA3lonZ_TC->AddVariable( "llDr",         &MVA_llDr    );
-//  readerMVA3lonZ_TC->AddVariable( "llDphi",       &MVA_llDphi    );
-//  readerMVA3lonZ_TC->AddVariable( "tZ_topMass",   &MVA_tZ_topMass    );
-//  readerMVA3lonZ_TC->AddVariable( "tZ_WtopMass",  &MVA_tZ_WtopMass    );
-//  readerMVA3lonZ_TC->AddVariable( "tZ_ZPt",       &MVA_tZ_ZPt    );
-//  readerMVA3lonZ_TC->AddVariable( "tZ_ZEta",      &MVA_tZ_ZEta    );
-//  readerMVA3lonZ_TC->AddVariable( "tZ_topPt",     &MVA_tZ_topPt    );
-//  readerMVA3lonZ_TC->AddVariable( "tZ_topEta",    &MVA_tZ_topEta    );
-//  readerMVA3lonZ_TC->AddVariable( "nJets",        &MVA_nJets    );
-//  readerMVA3lonZ_TC->BookMVA( "BDT::BDT", "/users/rgoldouz/FCNC/NanoAnalysis/MVA/tmp_TMVAClassification_TC_3lonZ/dataset/weights/TMVAMulticlass_TC_3lonZ_BDT.weights.xml");
-//
-//  readerMVA2lss_TU = new TMVA::Reader( "!Color:!Silent" );
-//  readerMVA2lss_TU->AddVariable( "lep1Pt",         &MVA_lep1Pt );
-//  readerMVA2lss_TU->AddVariable( "lep2Pt",         &MVA_lep2Pt );
-//  readerMVA2lss_TU->AddVariable( "jet1Pt",         &MVA_jet1Pt );
-//  readerMVA2lss_TU->AddVariable( "bJetPt",         &MVA_bJetPt );
-//  readerMVA2lss_TU->AddVariable( "llM",            &MVA_llM ); 
-//  readerMVA2lss_TU->AddVariable( "llPt",           &MVA_llPt );
-//  readerMVA2lss_TU->AddVariable( "llDr",           &MVA_llDr );
-//  readerMVA2lss_TU->AddVariable( "llDphi",         &MVA_llDphi );
-//  readerMVA2lss_TU->AddVariable( "tH_topMass",     &MVA_tH_topMass );
-//  readerMVA2lss_TU->AddVariable( "tH_HMass",       &MVA_tH_HMass );
-//  readerMVA2lss_TU->AddVariable( "tH_WtopMass",    &MVA_tH_WtopMass );
-//  readerMVA2lss_TU->AddVariable( "tH_W1HMass",     &MVA_tH_W1HMass );
-//  readerMVA2lss_TU->AddVariable( "tH_W2HMass",     &MVA_tH_W2HMass );
-//  readerMVA2lss_TU->AddVariable( "tH_HPt",         &MVA_tH_HPt );
-//  readerMVA2lss_TU->AddVariable( "tH_HEta",        &MVA_tH_HEta );
-//  readerMVA2lss_TU->AddVariable( "tH_topPt",       &MVA_tH_topPt );
-//  readerMVA2lss_TU->AddVariable( "tH_topEta",      &MVA_tH_topEta );
-//  readerMVA2lss_TU->AddVariable( "tH_drWtopB",     &MVA_tH_drWtopB );
-//  readerMVA2lss_TU->AddVariable( "tH_drW1HW2H",    &MVA_tH_drW1HW2H );
-//  readerMVA2lss_TU->AddVariable( "nJets",          &MVA_nJets );
-//  readerMVA2lss_TU->BookMVA( "BDT::BDT", "/users/rgoldouz/FCNC/NanoAnalysis/MVA/tmp_TMVAClassification_TUTC_2lss/dataset/weights/TMVAClassification_TUTC_2lss_BDT.weights.xml");
-//
-//  readerMVA2lss_TC = new TMVA::Reader( "!Color:!Silent" );
-//  readerMVA2lss_TC->AddVariable( "lep1Pt",         &MVA_lep1Pt );
-//  readerMVA2lss_TC->AddVariable( "lep2Pt",         &MVA_lep2Pt );
-//  readerMVA2lss_TC->AddVariable( "jet1Pt",         &MVA_jet1Pt );
-//  readerMVA2lss_TC->AddVariable( "bJetPt",         &MVA_bJetPt );
-//  readerMVA2lss_TC->AddVariable( "llM",            &MVA_llM );
-//  readerMVA2lss_TC->AddVariable( "llPt",           &MVA_llPt );
-//  readerMVA2lss_TC->AddVariable( "llDr",           &MVA_llDr );
-//  readerMVA2lss_TC->AddVariable( "llDphi",         &MVA_llDphi );
-//  readerMVA2lss_TC->AddVariable( "tH_topMass",     &MVA_tH_topMass );
-//  readerMVA2lss_TC->AddVariable( "tH_HMass",       &MVA_tH_HMass );
-//  readerMVA2lss_TC->AddVariable( "tH_WtopMass",    &MVA_tH_WtopMass );
-//  readerMVA2lss_TC->AddVariable( "tH_W1HMass",     &MVA_tH_W1HMass );
-//  readerMVA2lss_TC->AddVariable( "tH_W2HMass",     &MVA_tH_W2HMass );
-//  readerMVA2lss_TC->AddVariable( "tH_HPt",         &MVA_tH_HPt );
-//  readerMVA2lss_TC->AddVariable( "tH_HEta",        &MVA_tH_HEta );
-//  readerMVA2lss_TC->AddVariable( "tH_topPt",       &MVA_tH_topPt );
-//  readerMVA2lss_TC->AddVariable( "tH_topEta",      &MVA_tH_topEta );
-//  readerMVA2lss_TC->AddVariable( "tH_drWtopB",     &MVA_tH_drWtopB );
-//  readerMVA2lss_TC->AddVariable( "tH_drW1HW2H",    &MVA_tH_drW1HW2H );
-//  readerMVA2lss_TC->AddVariable( "nJets",          &MVA_nJets );
-//  readerMVA2lss_TC->BookMVA( "BDT::BDT", "/users/rgoldouz/FCNC/NanoAnalysis/MVA/tmp_TMVAClassification_TC_2lss/dataset/weights/TMVAClassification_TC_2lss_BDT.weights.xml");
-//
-//  vsrc.resize(nsrc);
-//
-//  for (int isrc = 0; isrc < nsrc; isrc++) {
-//    JetCorrectorParameters *p = new JetCorrectorParameters(JECFile, srcnames[isrc]);
-//    JetCorrectionUncertainty *unc = new JetCorrectionUncertainty(*p);
-//    vsrc[isrc] = unc;
-//  }
-//
-
 }
 
 
-void MyAnalysis::endHists(TString data,string year, bool ifSys){
+void MyAnalysis::endHists(TString data,string year, bool ifSys,TFile& outfile){
   h2_jetmap_beforeVeto_all->Write("",TObject::kOverwrite);
   h2_jetmap_afterVeto_all->Write("",TObject::kOverwrite);
   h2_jetmap_beforeVeto_1j1l->Write("",TObject::kOverwrite);
@@ -1002,6 +923,8 @@ void MyAnalysis::endHists(TString data,string year, bool ifSys){
     }
   }
   if (data == "mc" && ifSys){
+    outfile.mkdir("CompactSys");
+    outfile.cd("CompactSys/");	  
     for (int i=0;i<channelsSys.size();++i){
       for (int k=0;k<regions.size();++k){
         for (int l=0;l<vars.size();++l){
@@ -1018,6 +941,9 @@ void MyAnalysis::endHists(TString data,string year, bool ifSys){
         }
       }
     }
+    outfile.cd("");
+    outfile.mkdir("FinalSys");
+    outfile.cd("FinalSys/");    
     for (int i=0;i<channelsSys.size();++i){
       for (int k=0;k<regions.size();++k){
         for (int l=0;l<varsFullSys.size();++l){
@@ -1032,6 +958,7 @@ void MyAnalysis::endHists(TString data,string year, bool ifSys){
         }
       }
     }
+    outfile.cd("");    
   }
   tree_out->Write();
   delete tree_out;

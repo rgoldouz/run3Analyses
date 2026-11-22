@@ -30,9 +30,13 @@ LIBS           = $(ROOTLIBS)
 
 GLIBS         = $(ROOTGLIBS) -lMinuit -lMinuit2 -lTreePlayer -lGenVector -lTMVA
 
-#SRCS = src/GEScaleSyst.cc src/Utils.cc src/BTagCalibrationStandalone.cc src/RoccoR.cc src/lepton_candidate.cc src/Z_candidate.cc src/jet_candidate.cc src/PU_reWeighting.cc src/sumOfWeights.cc src/sumOfWeightsSignal.cc src/LumiMask.cc src/genLevelAnalysis.cc src/JigsawRecTZFCNC.cc src/JigsawRecTHFCNC.cc src/initiateMyAnalysis.cc src/trigger.cc src/objectSelection.cc src/MyAnalysis.cc
-SRCS = src/GEScaleSyst.cc src/Utils.cc src/RoccoR.cc src/lepton_candidate.cc src/Z_candidate.cc src/jet_candidate.cc src/PU_reWeighting.cc src/sumOfWeights.cc src/sumOfWeightsSignal.cc src/LumiMask.cc src/genLevelAnalysis.cc src/JigsawRecTZFCNC.cc src/JigsawRecTHFCNC.cc src/initiateMyAnalysis.cc src/trigger.cc src/objectSelection.cc src/eventSelection.cc src/topTagSF.cc src/leptonEffAnalysis.cc src/MyAnalysis.cc
-OBJS =  $(patsubst %.C,%.o,$(SRCS:.cc=.o))
+CORRSRCS = /groups/mhildret/rgoldouz/run3Analyses/CMSSW_15_0_10/src/jerc-application-tutorial/JecConfigReader.cpp \
+       /groups/mhildret/rgoldouz/run3Analyses/CMSSW_15_0_10/src/jerc-application-tutorial/JecApplication.cpp \
+       /groups/mhildret/rgoldouz/run3Analyses/CMSSW_15_0_10/src/jerc-application-tutorial/JvmConfigReader.cpp \
+       /groups/mhildret/rgoldouz/run3Analyses/CMSSW_15_0_10/src/jerc-application-tutorial/JvmApplication.cpp
+SRCS = src/GEScaleSyst.cc src/Utils.cc src/RoccoR.cc src/lepton_candidate.cc src/Z_candidate.cc src/jet_candidate.cc src/PU_reWeighting.cc src/sumOfWeights.cc src/sumOfWeightsSignal.cc src/LumiMask.cc src/genLevelAnalysis.cc src/JigsawRecTZFCNC.cc src/JigsawRecTHFCNC.cc src/initiateMyAnalysis.cc src/trigger.cc src/objectSelection.cc src/eventSelection.cc src/topTagSF.cc src/leptonEffAnalysis.cc src/corrections.cc src/MyAnalysis.cc
+CORROBJS = $(CORRSRCS:.cpp=.o)
+OBJS = $(patsubst %.C,%.o,$(SRCS:.cc=.o)) $(CORROBJS)
 
 LIB=lib/libmain.so
 

@@ -621,3 +621,33 @@ bool passAK4PuppiJetID(float neHEF,
     return true;
 }
 
+bool isLastCopy(int statusFlags){
+    return statusFlags & (1 << 13);
+}
+void resetVecInt(std::vector<int> &K){
+  for (size_t i=0;i<K.size();++i){
+    K[i]=-1;
+  }
+}
+
+void resetVecIntofInt(std::vector<std::vector<int>> &K){
+  for (size_t i=0;i<K.size();++i){
+    for (size_t j=0;j<K[i].size();++j){
+      K[i][j]=-1;
+    }
+  }
+}
+
+void resetVecFloat(std::vector<float> &K){
+  for (size_t i=0;i<K.size();++i){
+    K[i]=0;
+  }
+}
+
+void resetVecFloatOfFloat(std::vector<std::vector<float>> &K){
+  for (size_t i=0;i<K.size();++i){
+    for (size_t j=0;j<K[i].size();++j){
+      K[i][j]=0;
+    }
+  }
+}
