@@ -3,67 +3,66 @@
 #include <cmath>
 #include <limits>
 
-bool solveNeutrinosChi2(
+
+SolverResult solveNeutrinosChi2(
     const TLorentzVector& lep1,
-    const TLorentzVector& lep2,		
+    const TLorentzVector& lep2,
     const TLorentzVector& jet1,
     const TLorentzVector& jet2,
-    double METx, double METy,
-    TLorentzVector& nu1_best,
-    TLorentzVector& nu2_best
+    double METx, double METy
 ) {
-    const double mtop = 172.5;
-    const double sigma_top = 20.0;   // soft constraint
-    const double beta = 1e-4;        // regularization
+    SolverResult res;
 
-    // --- directions ---
+    if (lep1.P() <= 0.0 || lep2.P() <= 0.0 || jet1.P() <= 0.0 || jet2.P() <= 0.0) {
+        return res;
+    }
+
+    const double mtop = 172.5;
+    const double sigma_top = 20.0;
+    const double sigma_met = 40.0;   // normalizes MET residual to dimensionless chi2
+    const double beta = 0.05;        // dimensionless regularization on (x / jet.P())^2
+
     TVector3 dir1 = lep1.Vect().Unit();
     TVector3 dir2 = lep2.Vect().Unit();
 
-    // --- adaptive lambda (based on Δφ) ---
-    double dphi = fabs(TVector2::Phi_mpi_pi(jet1.Phi() - jet2.Phi()));
-    double lambda = pow((M_PI - dphi)/M_PI, 2);
+    double dphi = std::fabs(TVector2::Phi_mpi_pi(jet1.Phi() - jet2.Phi()));
+    double MET = std::sqrt(METx * METx + METy * METy);
+    double lambda = std::pow((M_PI - dphi) / M_PI, 2) * std::min(1.0, MET / 200.0);
 
-    // optional: scale with MET magnitude
-    double MET = std::sqrt(METx*METx + METy*METy);
-    lambda *= std::min(1.0, MET / 200.0);
+    double p1_scale = std::max(1.0, jet1.P());
+    double p2_scale = std::max(1.0, jet2.P());
+    double x1_max = p1_scale * 2.0;
+    double x2_max = p2_scale * 2.0;
+
+    auto evalChi2 = [&](double x1, double x2,
+                        double& c_m1, double& c_m2, double& c_met, double& c_reg,
+                        double& m1, double& m2, double& dmx, double& dmy) {
+        TLorentzVector n1(x1 * dir1.X(), x1 * dir1.Y(), x1 * dir1.Z(), x1);
+        TLorentzVector n2(x2 * dir2.X(), x2 * dir2.Y(), x2 * dir2.Z(), x2);
+
+        m1 = (jet1 + n1).M();
+        m2 = (jet2 + n2).M();
+
+        dmx = METx - (n1.Px() + n2.Px());
+        dmy = METy - (n1.Py() + n2.Py());
+
+        c_m1  = std::pow((m1 - mtop) / sigma_top, 2);
+        c_m2  = std::pow((m2 - mtop) / sigma_top, 2);
+        c_met = lambda * (dmx * dmx + dmy * dmy) / (sigma_met * sigma_met);
+        c_reg = beta * (std::pow(x1 / p1_scale, 2) + std::pow(x2 / p2_scale, 2));
+
+        return c_m1 + c_m2 + c_met + c_reg;
+    };
 
     double bestChi2 = std::numeric_limits<double>::max();
-
-    TLorentzVector nu1_tmp, nu2_tmp;
-
-    // --- scan range based on jet pT ---
-    double x1_max = jet1.Pt() * 2.0;
-    double x2_max = jet2.Pt() * 2.0;
-
-    // ---------- STEP 1: COARSE SCAN ----------
-    double step_coarse = 20.0;
-
     double best_x1 = 0.0, best_x2 = 0.0;
+    double c_m1, c_m2, c_met, c_reg, m1, m2, dmx, dmy;
 
-    for (double x1 = 0.0; x1 < x1_max; x1 += step_coarse) {
-        for (double x2 = 0.0; x2 < x2_max; x2 += step_coarse) {
-
-            nu1_tmp.SetPxPyPzE(x1*dir1.X(), x1*dir1.Y(), x1*dir1.Z(), x1);
-            nu2_tmp.SetPxPyPzE(x2*dir2.X(), x2*dir2.Y(), x2*dir2.Z(), x2);
-
-            TLorentzVector top1 = jet1 + nu1_tmp;
-            TLorentzVector top2 = jet2 + nu2_tmp;
-
-            double m1 = top1.M();
-            double m2 = top2.M();
-
-            // MET term
-            double dmetx = METx - (nu1_tmp.Px() + nu2_tmp.Px());
-            double dmety = METy - (nu1_tmp.Py() + nu2_tmp.Py());
-            double met_term = dmetx*dmetx + dmety*dmety;
-
-            double chi2 =
-                pow((m1 - mtop)/sigma_top, 2) +
-                pow((m2 - mtop)/sigma_top, 2) +
-                lambda * met_term +
-                beta * (x1*x1 + x2*x2);
-
+    // --- STEP 1: COARSE SCAN ---
+    const double step_coarse = 20.0;
+    for (double x1 = 0.0; x1 <= x1_max; x1 += step_coarse) {
+        for (double x2 = 0.0; x2 <= x2_max; x2 += step_coarse) {
+            double chi2 = evalChi2(x1, x2, c_m1, c_m2, c_met, c_reg, m1, m2, dmx, dmy);
             if (chi2 < bestChi2) {
                 bestChi2 = chi2;
                 best_x1 = x1;
@@ -72,121 +71,44 @@ bool solveNeutrinosChi2(
         }
     }
 
-    // ---------- STEP 2: FINE SCAN ----------
-    double step_fine = 5.0;
-    double range = 40.0;
+    // --- STEP 2: FINE SCAN ---
+    const double step_fine = 5.0;
+    const double range = 40.0;
+    double x1_lo = std::max(0.0, best_x1 - range);
+    double x1_hi = std::min(x1_max, best_x1 + range);
+    double x2_lo = std::max(0.0, best_x2 - range);
+    double x2_hi = std::min(x2_max, best_x2 + range);
 
-    for (double x1 = std::max(0.0, best_x1 - range);
-         x1 < best_x1 + range; x1 += step_fine) {
-
-        for (double x2 = std::max(0.0, best_x2 - range);
-             x2 < best_x2 + range; x2 += step_fine) {
-
-            nu1_tmp.SetPxPyPzE(x1*dir1.X(), x1*dir1.Y(), x1*dir1.Z(), x1);
-            nu2_tmp.SetPxPyPzE(x2*dir2.X(), x2*dir2.Y(), x2*dir2.Z(), x2);
-
-            TLorentzVector top1 = jet1 + nu1_tmp;
-            TLorentzVector top2 = jet2 + nu2_tmp;
-
-            double m1 = top1.M();
-            double m2 = top2.M();
-
-            double dmetx = METx - (nu1_tmp.Px() + nu2_tmp.Px());
-            double dmety = METy - (nu1_tmp.Py() + nu2_tmp.Py());
-            double met_term = dmetx*dmetx + dmety*dmety;
-
-            double chi2 =
-                pow((m1 - mtop)/sigma_top, 2) +
-                pow((m2 - mtop)/sigma_top, 2) +
-                lambda * met_term +
-                beta * (x1*x1 + x2*x2);
-
+    for (double x1 = x1_lo; x1 <= x1_hi; x1 += step_fine) {
+        for (double x2 = x2_lo; x2 <= x2_hi; x2 += step_fine) {
+            double chi2 = evalChi2(x1, x2, c_m1, c_m2, c_met, c_reg, m1, m2, dmx, dmy);
             if (chi2 < bestChi2) {
                 bestChi2 = chi2;
-
-                nu1_best.SetPxPyPzE(x1*dir1.X(), x1*dir1.Y(), x1*dir1.Z(), x1);
-                nu2_best.SetPxPyPzE(x2*dir2.X(), x2*dir2.Y(), x2*dir2.Z(), x2);
+                best_x1 = x1;
+                best_x2 = x2;
             }
         }
     }
 
-    return (bestChi2 < 1e9);
+    // --- FINALIZE SOLUTION (always evaluated at best_x1, best_x2) ---
+    res.chi2 = evalChi2(best_x1, best_x2,
+                        res.chi2_m1, res.chi2_m2, res.chi2_met, res.chi2_reg,
+                        res.m1, res.m2, res.metResX, res.metResY);
+
+    res.ok = std::isfinite(res.chi2) && (res.chi2 < 1e9);
+    res.atEdge = (best_x1 <= 1e-3) || (best_x2 <= 1e-3) ||
+                 (best_x1 >= x1_max - step_fine) || (best_x2 >= x2_max - step_fine);
+
+    res.x1 = best_x1;
+    res.x2 = best_x2;
+    res.lambda = lambda;
+    res.dphi = dphi;
+
+    res.nu1.SetPxPyPzE(best_x1 * dir1.X(), best_x1 * dir1.Y(), best_x1 * dir1.Z(), best_x1);
+    res.nu2.SetPxPyPzE(best_x2 * dir2.X(), best_x2 * dir2.Y(), best_x2 * dir2.Z(), best_x2);
+
+    return res;
 }
-/*
-bool solveNeutrinosChi2(
-    const TLorentzVector& lep1,
-    const TLorentzVector& lep2,		
-    const TLorentzVector& jet1,
-    const TLorentzVector& jet2,
-    double METx, double METy,
-    TLorentzVector& nu1_best,
-    TLorentzVector& nu2_best
-) {
-    const double mtop = 172.5;
-    const double lambda = 1;  // tune this!
-//    double dphi = fabs(deltaPhi(lep1.Phi(), lep2.Phi()));
-//    double lambda = 200*pow((M_PI - dphi)/M_PI, 2);    
-
-    TVector3 dir1 = lep1.Vect().Unit();
-    TVector3 dir2 = lep2.Vect().Unit();
-
-    double bestChi2 = std::numeric_limits<double>::max();
-
-    // scan ranges (you can tune!)
-    double x_min = 0.0;
-    double x_max = 2000.0;  // GeV scale
-    double step  = 10.0;
-    double sigma_top = 20.0;
-    for (double x1 = x_min; x1 < jet1.P()*2; x1 += step) {
-        for (double x2 = x_min; x2 < jet2.P()*2; x2 += step) {
-
-            // build neutrinos
-            TLorentzVector nu1, nu2;
-
-            nu1.SetPxPyPzE(x1*dir1.X(), x1*dir1.Y(), x1*dir1.Z(), x1);
-            nu2.SetPxPyPzE(x2*dir2.X(), x2*dir2.Y(), x2*dir2.Z(), x2);
-
-            // reconstruct tops
-            TLorentzVector top1 = jet1 + nu1;
-            TLorentzVector top2 = jet2 + nu2;
-
-            double m1 = top1.M();
-            double m2 = top2.M();
-
-
-            // MET prediction
-            double metx_pred = nu1.Px() + nu2.Px();
-            double mety_pred = nu1.Py() + nu2.Py();
-
-            double dmetx = METx - metx_pred;
-            double dmety = METy - mety_pred;
-
-            double met_term = dmetx*dmetx + dmety*dmety;
-
-            // chi2
-            double chi2 = pow((m1 - 172.5)/sigma_top, 2) +
-    pow((m2 - 172.5)/sigma_top, 2) +
-    lambda * met_term;
-
-            if (chi2 < bestChi2) {
-                bestChi2 = chi2;
-                nu1_best = nu1;
-                nu2_best = nu2;
-            }
-        }
-    }
-//            double metx_pred = nu1_best.Px() + nu2_best.Px();
-//            double mety_pred = nu1_best.Py() + nu2_best.Py();
-
-//            double dmetx = METx - metx_pred;
-//            double dmety = METy - mety_pred;
-//    if((jet1+jet2+nu1_best+nu2_best).M()>1500) cout<<(jet1+jet2+nu1_best+nu2_best).M()<<":"<<bestChi2<<":*****:"<<abs((jet1+nu1_best).M()-172)<<":"<<abs((jet2+nu2_best).M()-172)<<":"<<sqrt(dmetx*dmetx + dmety*dmety)<<":"<<lambda<<endl;
-//    if((jet1+jet2+nu1_best+nu2_best).M()>1500)    cout<<"MET="<<sqrt(pow(METx,2)+pow(METy,2))<<":jetpt"<<jet1.Pt()<<":"<<jet2.Pt()<<endl;
-//    if((jet1+jet2+nu1_best+nu2_best).M()>1500)    cout<<deltaPhi(jet1.Phi(), jet2.Phi())<<":"<<deltaPhi(lep1.Phi(), lep2.Phi())<<":"<<deltaPhi(nu1_best.Phi(),nu2_best.Phi())<<endl;
-//    if((jet1+jet2+nu1_best+nu2_best).M()>1500)    cout<<nu1_best.Pt()<<":"<<nu1_best.Eta()<<":"<<nu1_best.Phi()<<":"<<nu2_best.Pt()<<":"<<nu2_best.Eta()<<":"<<nu2_best.Phi()<<endl;
-    return (bestChi2 < 1e9);
-}
-*/
 
 
 TLorentzVector solveBoostedNeutrinoForW(const TLorentzVector& pvis,

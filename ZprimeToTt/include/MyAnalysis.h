@@ -57,6 +57,7 @@
 #include "JecApplication.h"
 #include "JvmApplication.h"
 #include "JvmConfigReader.h"
+#include "MassRegressorONNX.h"
 
 struct EventVars {
   float lep1Pt = 0, lep1Eta = 0, lep1Phi = 0;
@@ -74,6 +75,7 @@ struct EventVars {
   int tTagFlavor = -1; // 1 = ele, 10 = mu
   float t1Prob = 0, t1Mass = 0, t1Pt = 0, t1Eta = 0, t1PtlOptJ = 0, t1Eff = 0;
   float t1MuonDxy = 0, t1MuonDz = 0;
+  float ttM_reg = -999.f;
 };
 
 
@@ -94,6 +96,21 @@ struct ElectronCorrections {
 
   double energyErr_corrected = 0.0;
 };
+
+
+struct RecoTTOutput {
+    float mass = -999.0f;
+    TLorentzVector recoTop1, recoTop2;
+    TLorentzVector visTop1, visTop2;
+    TLorentzVector pairedLep1, pairedLep2;
+    const jet_candidate* ak8Jet1 = nullptr;
+    const jet_candidate* ak8Jet2 = nullptr;
+    const jet_candidate* bjet1 = nullptr;
+    const jet_candidate* bjet2 = nullptr;
+    SolverResult solver;
+};
+
+
 // Header file for the classes stored in the TTree if any.
 using namespace std;
 using namespace correction;
@@ -4152,8 +4169,11 @@ public :
    virtual Int_t    GetEntry(Long64_t entry);
    virtual Long64_t LoadTree(Long64_t entry);
    virtual void     Init(TTree *tree);
-   virtual void     Loop(TString fname, TString data, TString dataset ,string year, TString run, float xs, float lumi, float Nevent, int iseft, int nRuns, int onlyGen, float puFrac, MyAnalysis *Evt, Long64_t start, Long64_t end);
-   virtual void     Analyze(TString fname, TString data, TString dataset ,string year, TString run, float xs, float lumi, float Nevent, int iseft, int nRuns, int onlyGen, float puFrac, MyAnalysis *Evt);
+   virtual void     Loop(TString fname, TString data_, TString dataset_ ,string year_, TString run, float xs, float lumi, float Nevent, int iseft, int nRuns, int onlyGen, float puFrac, MyAnalysis *Evt, Long64_t start, Long64_t end);
+   TString data;
+   TString dataset;
+   string year;
+   virtual void     Analyze(TString fname, TString data_, TString dataset_ ,string year_, TString run, float xs, float lumi, float Nevent, int iseft, int nRuns, int onlyGen, float puFrac, MyAnalysis *Evt);
    bool overlapRemoval(double Et_cut, double Eta_cut, double dR_cut, bool verbose, bool reversePtCut);
    bool isFromTop(Int_t id);
    bool isFromWZTau(Int_t id);
@@ -4185,31 +4205,32 @@ public :
    TH1EFT *h_test;
    TH1F *h_testNormal;
    TH2F *h_testNormal2D;   
-   void inputs(TString data,string year);
-   void initiateHists(TString data,string year, bool ifSys);
-   void endHists(TString data,string year, bool ifSys, TFile& outfile );
-   bool trigger(TString data,TString dataset, string year);
+   void inputs();
+   void initiateHists(bool ifSys);
+   void endHists(bool ifSys, TFile& outfile );
+   bool trigger();
    float getTriggerSF(const lepton_candidate* lep0,    const lepton_candidate* lep1,    const TString& uncert = "central");
 
 ////////////////////////////TOP TAGGING scale factor module ////////////////////////////////////////////////////////   
    void topTagEffAnalysis_init();
-   void topTagEffAnalysis(TString data, TString dataset, TString year, float weight);
+   void topTagEffAnalysis(float weight);
    bool topTagEffAnalysis_isTagMu(int l);
    bool topTagEffAnalysis_isTagEle(int l);
    void topTagEffAnalysis_end();
+   TTree *tree_outTopTag;
 ///////////////////////////LEPTON trigger and ID efficiencies module/////////////////////////////////////////////////////////
    bool leptonEffAnalysis_isTagMu(int l);
    bool leptonEffAnalysis_isTagEle(int l);
    bool leptonEffAnalysis_isProbe(int l);
    void leptonEffAnalysis_init();
-   void leptonEffAnalysis_analysis(TString data, TString dataset, TString year, float weight);
+   void leptonEffAnalysis_analysis(float weight);
    void leptonEffAnalysis_end();  
    std::vector<TString> leptonEffType{"mu_dxydz_num","mu_dxydz_den","mu_iso_num","mu_iso_den","mu_trigger_num","mu_trigger_den","ele_triggerSeeded_num", "ele_triggerSeeded_den","ele_triggerUnseeded_num", "ele_triggerUnseeded_den","ele_iso_num", "ele_iso_den"};
 
 ////////////////////////////correction module////////////////////////////   
    std::mt19937 rng{125};
-   void correction_init(string year, TString data);
-   void correction_analysis(string year, TString data);
+   void correction_init();
+   void correction_analysis();
    void correction_end();
 
    JecConfigReader::JecConfig* cfg = nullptr;
@@ -4244,9 +4265,13 @@ public :
    double MET_pt_corr;
    double MET_pt_jerUp;
    double MET_pt_jerDown;
+   double MET_pt_jesTotalUp;
+   double MET_pt_jesTotalDown;   
    double MET_phi_corr;
    double MET_phi_jerUp;
    double MET_phi_jerDown;   
+   double MET_phi_jesTotalUp;
+   double MET_phi_jesTotalDown;
    std::vector<std::vector<double>> FatJet_pt_jesUp;
    std::vector<std::vector<double>> FatJet_pt_jesDown;   
    std::vector<std::vector<double>> Jet_pt_jesUp;
@@ -4261,9 +4286,9 @@ public :
    correction::Correction::Ref jesTotalRefsAk4;
    correction::Correction::Ref jesTotalRefsAk8;
 
-   ElectronCorrections correction_egmScaleAndSmearing(int i, TString data,string year);
+   ElectronCorrections correction_egmScaleAndSmearing(int i);
 ////////////////////////////////////////////////////////////////////////////////////
-   void objectSelection(TString data,string year);
+   void objectSelection();
    void objectSelectionEnd();
     bool classifyEvent(
         const std::vector<lepton_candidate*>& leptons,
@@ -4271,7 +4296,6 @@ public :
         const std::vector<jet_candidate*>& jets08,
         float metPt,
         float metPhi,
-        const std::string& year,
         std::vector<int>& reg,
         std::vector<int>& allCh,
         bool& dyInZPass,
@@ -4280,7 +4304,6 @@ public :
 ////////////////////////////////////////////////////////////////////////////////////
    void evaluateMVA(std::vector<jet_candidate*> *J, std::vector<lepton_candidate*> *L, std::vector<Z_candidate*> *Z, TString C, float metPt, float metPhi, float &MVAS_TU, float &MVAB_TU, float &MVAS_TC, float &MVAB_TC);
    void evaluateTopSys();
-   float recoTT(TLorentzVector&, TLorentzVector&, const lepton_candidate* l1, const lepton_candidate* l2, int, TString);
    float bTagCutWpL;
    float bTagCutWpM;
    float jetBTagDeepFlav(int l);
@@ -4409,6 +4432,7 @@ public :
      put("nbjet",      ev.nbjet);      put("ntTagjet08", ev.ntTagjet08);
      put("Met",        ev.Met);        put("MetPhi",     ev.MetPhi);
      put("ttM",        ev.ttM);        put("ttDY",       ev.ttDY);
+     put("ttM_reg",    ev.ttM_reg);
      put("nVtx",       ev.nVtx);       put("nVtxGood",   ev.nVtxGood);
      put("RhoFixedGridRhoFastjetAll", ev.rho);
    
@@ -4550,7 +4574,83 @@ public :
   int reg_;
   int NnonbTag;
 
-  TTree *tree_out;
+  // --- Place inside class MyAnalysis (public:) in MyAnalysis.h ---
+  TTree* tree_outMassRegression = nullptr;
+  
+  void resetMassRegVars();
+  RecoTTOutput recoTT(
+      const lepton_candidate* l1,
+      const lepton_candidate* l2,
+      const std::vector<jet_candidate*>& jets04,
+      const std::vector<jet_candidate*>& jets08,
+      float metPt,
+      float metPhi,
+      int ntjet
+  );
+
+  MassRegressorONNX massRegressor_;
+  float ttMassReg_regMtt = -999.0f;
+  float evaluateRegMtt();  
+  
+  // Leptons
+  float ttMassReg_lep1Pt, ttMassReg_lep1Eta, ttMassReg_lep1Phi;
+  bool  ttMassReg_lep1InJet;
+  float ttMassReg_lep2Pt, ttMassReg_lep2Eta, ttMassReg_lep2Phi;
+  bool  ttMassReg_lep2InJet;
+  float ttMassReg_llDr;
+  
+  // Top-tagged AK8 Jets
+  float ttMassReg_topJet1Pt, ttMassReg_topJet1Eta, ttMassReg_topJet1Phi, ttMassReg_topJet1Mass;
+  float ttMassReg_topJet1PtlFrac, ttMassReg_topJet1Drlj;
+  float ttMassReg_topJet2Pt, ttMassReg_topJet2Eta, ttMassReg_topJet2Phi, ttMassReg_topJet2Mass;
+  float ttMassReg_topJet2PtlFrac, ttMassReg_topJet2Drlj;
+  float ttMassReg_ttDphi, ttMassReg_ttDeta;
+  
+  // Reconstructed Tops & ttbar System
+  float ttMassReg_recoTop1Pt, ttMassReg_recoTop1Eta, ttMassReg_recoTop1Mass;
+  float ttMassReg_recoTop2Pt, ttMassReg_recoTop2Eta, ttMassReg_recoTop2Mass;
+  float ttMassReg_ttPt, ttMassReg_ttRapidity, ttMassReg_ttDy;
+  
+  // Neutrino Solver Outputs & Quality
+  float ttMassReg_nu1Pt, ttMassReg_nu2Pt, ttMassReg_nu1X, ttMassReg_nu2X;
+  float ttMassReg_nu1XOverJetP, ttMassReg_nu2XOverJetP;
+  float ttMassReg_nu1XOverLepP, ttMassReg_nu2XOverLepP;
+  bool  ttMassReg_solverOK, ttMassReg_solverAtEdge;
+  float ttMassReg_chi2Total, ttMassReg_chi2M1, ttMassReg_chi2M2, ttMassReg_chi2Met, ttMassReg_chi2Reg;
+  float ttMassReg_solverLambda, ttMassReg_metResX, ttMassReg_metResY, ttMassReg_metResMag;
+  
+  // MET & Geometry
+  float ttMassReg_metPt, ttMassReg_metPhi, ttMassReg_metSig;
+  float ttMassReg_metTopJet1DPhi, ttMassReg_metTopJet2DPhi;
+  float ttMassReg_metL1DPhi, ttMassReg_metL2DPhi;
+  float ttMassReg_metParL1, ttMassReg_metParL2;
+  
+  // Global & Transverse Baselines
+  float ttMassReg_HT, ttMassReg_ST, ttMassReg_visMtt, ttMassReg_visPt, ttMassReg_visMetMtt;
+  float ttMassReg_mT_l1Met, ttMassReg_mT_l2Met;
+  int   ttMassReg_nPV;
+  
+  // AK4 Jets
+  int   ttMassReg_nAk4;
+  float ttMassReg_ak4Jet1Pt, ttMassReg_ak4Jet1Eta, ttMassReg_ak4Jet1Phi, ttMassReg_ak4Jet1Mass;
+  bool  ttMassReg_ak4Jet1Isb;
+  float ttMassReg_ak4Jet2Pt, ttMassReg_ak4Jet2Eta, ttMassReg_ak4Jet2Phi, ttMassReg_ak4Jet2Mass;
+  bool  ttMassReg_ak4Jet2Isb;
+  float ttMassReg_ak4Jet3Pt, ttMassReg_ak4Jet3Eta, ttMassReg_ak4Jet3Phi, ttMassReg_ak4Jet3Mass;
+  bool  ttMassReg_ak4Jet3Isb;
+  
+  // 0-Tag Lepton-b Pairing
+  float ttMassReg_mL1B1, ttMassReg_mL1B2, ttMassReg_mL2B1, ttMassReg_mL2B2;
+  float ttMassReg_dRL1B1, ttMassReg_dRL1B2, ttMassReg_dRL2B1, ttMassReg_dRL2B2;
+  
+  // Category, Targets & Truth Diagnostics
+  int   ttMassReg_category;
+  float ttMassReg_recoMtt, ttMassReg_genMtt, ttMassReg_genNu1X, ttMassReg_genNu2X;
+  
+  // Event Metadata
+  float ttMassReg_weight;
+  int   ttMassReg_run, ttMassReg_lumi, ttMassReg_event;
+
   std::vector<lepton_candidate*> *selectedNonIsoLeptons;
   std::vector<lepton_candidate*> *selectedIsoLeptons;
   std::vector<lepton_candidate*> *selectedOldIsoLeptons;

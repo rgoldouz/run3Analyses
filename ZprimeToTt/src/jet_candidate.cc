@@ -6,7 +6,7 @@ jet_candidate::jet_candidate(float pt_in, float eta_in, float phi_in, float E_in
   phi_ = phi_in;
   btagM_ = isbM(btag_in,year);
   btagL_ = isbL(btag_in,year);
-
+  btag_in_ = btag_in;
   toptag_in_=toptag_in;
 //  toptag_ = istop(toptag_in,year, mass_in);
   Wtag_ = isW(Wtag_in,year);

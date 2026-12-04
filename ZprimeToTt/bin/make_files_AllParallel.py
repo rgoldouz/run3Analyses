@@ -102,40 +102,67 @@ def makeJson(pdf_sums_by_sample,qcd_sums_by_sample):
         f.write(json_str_modified)
 
 def SumofWeight(add):
-    genEventSumw = 0
-    genEventSumwScale = [0]*9
-    genEventSumwPdf = [0]*100
+    genEventSumw = 0.
+    genEventSumwScale = [0.] * 9
+    genEventSumwPdf = [0.] * 100
+
     for root, dirs, files in os.walk(add):
-        if len(files) == 0:
-            continue
         for f in files:
-            filename = root + '/' + f
-            if 'fail' in f:
+            if 'fail' in f or not f.endswith('.root'):
                 continue
-            try:
-                fi = ROOT.TFile.Open(filename)
-            except OSError:
-                print("Skipping corrupted file:", filename)
-                continue
-            
+
+            filename = os.path.join(root, f)
+
+            fi = ROOT.TFile.Open(filename)
+
             if not fi or fi.IsZombie():
-                print("Skipping zombie file:", filename)
-                continue                
-            fi = TFile.Open(filename)
+                print("Skipping corrupted/zombie file:", filename)
+                if fi:
+                    fi.Close()
+                continue
+
             tree_meta = fi.Get('Runs')
-            for i in range( tree_meta.GetEntries() ):
+
+            if not tree_meta:
+                print("Missing Runs tree:", filename)
+                fi.Close()
+                continue
+
+            for i in range(tree_meta.GetEntries()):
                 tree_meta.GetEntry(i)
+
                 genEventSumw += tree_meta.genEventSumw
+
                 for pdf in range(100):
-                    genEventSumwPdf[pdf] += tree_meta.LHEPdfSumw[pdf]*tree_meta.genEventSumw
+                    genEventSumwPdf[pdf] += (
+                        tree_meta.LHEPdfSumw[pdf] *
+                        tree_meta.genEventSumw
+                    )
+
                 for Q in range(len(tree_meta.LHEScaleSumw)):
-                    genEventSumwScale[Q] += tree_meta.LHEScaleSumw[Q]*tree_meta.genEventSumw
-            tree_meta.Reset()
-            tree_meta.Delete()
+                    genEventSumwScale[Q] += (
+                        tree_meta.LHEScaleSumw[Q] *
+                        tree_meta.genEventSumw
+                    )
+
             fi.Close()
-    if genEventSumwScale[8]==0:
+
+    if genEventSumwScale[8] == 0:
         del genEventSumwScale[8]
-    return [genEventSumw/x for x in genEventSumwScale] , [genEventSumw/x for x in genEventSumwPdf]
+
+    return (
+        [genEventSumw / x for x in genEventSumwScale],
+        [genEventSumw / x for x in genEventSumwPdf]
+    )
+
+def process_sample(item):
+    key, value = item
+    if "data" in key:
+        return None
+    print("Processing:", key)
+    address = '/cms/cephfs/data/store/user/' + value[0][0]
+    SWscale, SWpdf = SumofWeight(address)
+    return key, SWscale, SWpdf
 
 def checkFiles(name):
     import ROOT
@@ -242,11 +269,12 @@ def f(Dirs):
 if __name__ == '__main__':
 #    MCSAMPLES = {}
 #for top see https://twiki.cern.ch/twiki/bin/view/LHCPhysics/LHCTopWG
+#just write one value per cross section
     selectedSignal=["M600W","M1000W","M2000W","M3000W","M4000W"]
     crossSection = {
-    'TT_TTTo2L2Nu':'923.6*0.3272*0.3272',
-    'TT_TTToSemiLeptonic':'923.6*0.3272*0.6741*2',
-    'TT_TTto4Q':'923.6*0.6741*0.6741',
+    'TT_TTTo2L2Nu':'98.880468',#'923.6*0.3272*0.3272',
+    'TT_TTToSemiLeptonic':'407.42863',#'923.6*0.3272*0.6741*2',
+    'TT_TTto4Q':'419.69382',#'923.6*0.6741*0.6741',
     'TTX_TTLLMLL4to50':'0.03949',
     'TTX_TTLLMLL50':'0.1136',
     'TTX_TTLNu':'0.2591',
@@ -263,12 +291,12 @@ if __name__ == '__main__':
     'VV_ZZto2L2Q':'0.449',
     'VV_WWto2L2Nu':'13.35',
     'VV_WWtoLNu2Q':'55.22',
-    'ST_TbarWtoLNu2Q':'87.9*0.5*0.3272*0.6741*2',
-    'ST_tWtoLNu2Q':'87.9*0.5*0.3272*0.6741*2',
-    'ST_TWminusto2L2Nu':'87.9*0.5*0.3272*0.3272',
-    'ST_tWto2L2Nu':'87.9*0.5*0.3272*0.3272',
-    'ST_sChannelTbar':'4.245*0.3272',
-    'ST_sChannelT':'6.828*0.3272',
+    'ST_TbarWtoLNu2Q':'19.387709',#'87.9*0.5*0.3272*0.6741*2',
+    'ST_tWtoLNu2Q':'19.387709',#'87.9*0.5*0.3272*0.6741*2',
+    'ST_TWminusto2L2Nu':'4.7052800',#'87.9*0.5*0.3272*0.3272',
+    'ST_tWto2L2Nu':'4.7052800',#'87.9*0.5*0.3272*0.3272',
+    'ST_sChannelTbar':'1.3889640',#'4.245*0.3272',
+    'ST_sChannelT':'2.2341216',#'6.828*0.3272',
     "DY_DYto2E2JetsMLL50amcatnlo":'2124.08',
     "DY_DYto2Mu2JetsMLL50amcatnlo":'2124.08',
     "DY_DYto2Tau2JetsMLL50amcatnlo":'2124.08',
@@ -311,25 +339,25 @@ if __name__ == '__main__':
     "DY_DYto2TauMLL2500to4000":'0.00005949',
     "DY_DYto2TauMLL4000to6000":'0.000001558',
     'DY_DYto2TauMLL6000':'0.00000003519',
-    "DY_4JetsHT800to1500MLL50to120":     0.6987,
-    "DY_4JetsHT800to1500MLL4to50":     0.4209,
-    "DY_4JetsHT800to1500MLL120":     0.02089,
-    "DY_4JetsHT70to100MLL50to120":     140.4,
-    "DY_4JetsHT70to100MLL4to50":     347.6,
-    "DY_4JetsHT70to100MLL120":     2.203,
-    "DY_4JetsHT40to70MLL120":     4.576,
-    "DY_4JetsHT400to800MLL50to120":     6.721,
-    "DY_4JetsHT400to800MLL4to50":     5.652,
-    "DY_4JetsHT400to800MLL120":     0.1753,
-    "DY_4JetsHT2500MLL50to120":     0.003455,
-    "DY_4JetsHT2500MLL4to50":     0.001067,
-    "DY_4JetsHT2500MLL120":     0.000124,
-    "DY_4JetsHT1500to2500MLL50to120":     0.05051,
-    "DY_4JetsHT1500to2500MLL4to50":     0.0207,
-    "DY_4JetsHT1500to2500MLL120":     0.001679,
-    "DY_4JetsHT100to400MLL50to120":     179.9,
-    "DY_4JetsHT100to400MLL4to50":     316.8,
-    "DY_4JetsHT100to400MLL120":     3.351,
+    "DY_4JetsHT800to1500MLL50to120":'0.6987',
+    "DY_4JetsHT800to1500MLL4to50":'0.4209',
+    "DY_4JetsHT800to1500MLL120":'0.02089',
+    "DY_4JetsHT70to100MLL50to120":'140.4',
+    "DY_4JetsHT70to100MLL4to50":'347.6',
+    "DY_4JetsHT70to100MLL120":'2.203',
+    "DY_4JetsHT40to70MLL120":'4.576',
+    "DY_4JetsHT400to800MLL50to120":'6.721',
+    "DY_4JetsHT400to800MLL4to50":'5.652',
+    "DY_4JetsHT400to800MLL120":'0.1753',
+    "DY_4JetsHT2500MLL50to120":'0.003455',
+    "DY_4JetsHT2500MLL4to50":'0.001067',
+    "DY_4JetsHT2500MLL120":'0.000124',
+    "DY_4JetsHT1500to2500MLL50to120":'0.05051',
+    "DY_4JetsHT1500to2500MLL4to50":'0.0207',
+    "DY_4JetsHT1500to2500MLL120":'0.001679',
+    "DY_4JetsHT100to400MLL50to120":'179.9',
+    "DY_4JetsHT100to400MLL4to50":'316.8',
+    "DY_4JetsHT100to400MLL120":'3.351',
     'Wjet_WtoLNu1Jet':'9182',
     'Wjet_WtoLNu2Jet':'2929',
     'Wjet_WtoLNu3Jet':'870.20',
@@ -451,12 +479,12 @@ if __name__ == '__main__':
         for Skey in dir_list:
             if "Signal" in Skey:
                 testSignal=False
-                for S in selectedSignal:
-                    if S in Skey:
-                        testSignal=True
-                        break
-                if not testSignal:
-                    continue
+#                for S in selectedSignal:
+#                    if S in Skey:
+#                        testSignal=True
+#                        break
+#                if not testSignal:
+#                    continue
             if Skey in Sclean:
                 continue
             else:
@@ -531,60 +559,24 @@ if __name__ == '__main__':
         for S, xs in crossSection.items():
             if S in key:
                 value[5]=xs
-    
-###    for key, value in MCSAMPLES.items():
-###        if not ('BNV' in key or 'FCNC' in key):
-###            value[9] = "1"
-###            continue
-###        isNanoGen=True
-####        value[10] = "1"
-###        neventsweight = 0
-###        neventsweightSumw = 0
-###        value[8] = "1"
-###        print (key)
-###        print (value)
-###        if len(value[0])==0:
-###            print ('-----------------------------------!!!!!!>>>>sample ' + key + ' is deleted')
-###            del MCSAMPLES[key]
-###            continue
-###        if len(value[0])>1:
-###            print ('-----------------------------------!!!!!!>>>>sample ' + key + ' has more than one directory')        
-###        files = os.listdir('/cms/cephfs/data/store/user/'+value[0][0])
-###        for fname in files:
-###            filename = '/cms/cephfs/data/store/user/'+value[0][0] + '/' + fname
-###            try:
-###                fi = ROOT.TFile.Open(filename)
-###            except OSError:
-###                print("Skipping corrupted file:", filename)
-###                badFiles.append(filename)
-###                continue
-###            
-###            if not fi or fi.IsZombie():
-###                print("Skipping zombie file:", filename)
-###                badFiles.append(filename)
-###                continue
-###
-###            tree_meta = f.Get('Events')
-###            if tree_meta.GetNbranches()>200:
-###                isNanoGen=False
-###            neventsweight +=  tree_meta.GetEntries()
-###            neventsweightSumw +=  tree_meta.GetEntries()
-###            tree_meta.Reset()
-###            tree_meta.Delete()
-###            f.Close()    
-###        value[7] = str(neventsweight)
-###        if isNanoGen:
-###            value[10] = "1"    
-###    Qscale={}
-###    PDF={}
-###    for key, value in MCSAMPLES.items():
-###        if "data" in key:
-###            continue 
-###        print (key)
-###        SWscale, SWpdf =  SumofWeight('/cms/cephfs/data/store/user/'+value[0][0])
-###        PDF[key]=SWpdf
-###        Qscale[key]=SWscale
-###    makeJson(PDF,Qscale) 
+
+    MClist = [
+        (key, value)
+        for key, value in MCSAMPLES.items()
+        if "data" not in key
+    ]
+    res = Parallel(n_jobs=20, verbose=10)(
+        delayed(process_sample)(item)
+        for item in MClist
+    )
+    Qscale = {}
+    PDF = {}
+    for item in res:
+        key, SWscale, SWpdf = item
+        Qscale[key] = SWscale
+        PDF[key] = SWpdf
+    makeJson(PDF, Qscale)
+
     text += 'UL17={'                
     #text += str(MCSAMPLES)
     text += '\n'

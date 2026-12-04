@@ -40,8 +40,8 @@ for nameyear in year:
                 for var, varname in variables_dict.items(): 
 #                for var in variables:
                     hist_key = "{}_{}_{}".format(ch,reg,var)
-                   # print (hist_key)
-                    h = file.Get(hist_key)
+                    print (hist_key)
+                    h = file.Get("NominalHists/"+ch+"/"+hist_key)
                     h = EFTtoNormal(h, wc1)
                     #print(sample,hist_key,h.Integral())
                     # Apply binning if needed

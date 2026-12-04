@@ -1,7 +1,7 @@
 #include "MyAnalysis.h"
 #include "TH1EFT.h"
 
-bool MyAnalysis::trigger(TString data,TString dataset,string year){
+bool MyAnalysis::trigger(){
 
   bool triggerPass=false;
   bool triggerPassEE = false;

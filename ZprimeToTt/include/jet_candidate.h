@@ -25,6 +25,7 @@ public:
   int btagL_;
   int toptag_;
   float toptag_in_;
+  float btag_in_;
   int Wtag_;
   int NtopObj_;
   int Nsub_;

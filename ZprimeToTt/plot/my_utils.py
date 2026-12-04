@@ -60,6 +60,7 @@ variables_dict = {
     "t1EleProb": "BDT output (top jet candidate  with electron)",            
     "t1EleChEmEF": "ChEmEF fraction (top jet candidate  with electron)",          
     "ttM": "M(tt)",
+    "ttM_reg": "M(tt)[Regressed]",
     "ttDY":"Dy(tt)",
     "t1llMZw": "M(ll) [Z window] (for top jet candidate)",
     "nVtxBeforePur": "Number of vertices before PU selection",
@@ -67,8 +68,6 @@ variables_dict = {
     "RhoFixedGridRhoFastjetAllBeforePur": "Rho_fixedGridRhoFastjetAll before PU selection",
     "nVtxGood": "Number of good vertices",
     "RhoFixedGridRhoFastjetAll": "Rho_fixedGridRhoFastjetAll",
-    "njet08LowPu": "Number of AK8 jets (low PU)",
-    "njet08HighPu": "Number of AK8 jets (high PU)",
     "ntTagjet08": "Number of top-tagged AK8 jets"
 }
 
@@ -78,7 +77,7 @@ Samples = ['data.root','Wjets.root','Diboson.root','ST.root','DY.root','ttbar2l.
 SamplesNormErr = [0, 0.1, 0.06, 0.05, 0.1, 0.05, 0.05, 0.5, 0.15, 0.15, 0.15,0,0]
 SamplesName = ['Data','Wjets','Diboson','Single top','DY','t#bar{t} (2l)', 't#bar{t} (1l)', 't#bar{t} (0l)','ttX','Z\' (m=1TeV) [10pb]','Z\' (m=2TeV) [10pb]']#
 channelsSys=["2lss","2lssEE", "2lssEM","2lssMM", "3lonZ", "3loffZhigh"]
-sys = ["eleRecoIdIso","muRecoIdIso","triggerSF","pu","prefiring","bcTagSfCorr","LTagSfCorr","bcTagSfUnCorr","LTagSfUnCorr","JetPuID"]
+sys = ["eleReco","eleId","eleIso","muReco","muId","triggerSF","pu","bcTagSfCorr","LTagSfCorr","bcTagSfUnCorr","LTagSfUnCorr"]
 jetSys=["Jes","Jer"]
 ThSys=["PDF","Renormalization","Factorization", "ISR", "FSR"]
 colors = [

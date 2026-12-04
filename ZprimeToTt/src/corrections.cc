@@ -5,7 +5,7 @@
 #include <vector>
 #include <random>
 
-void MyAnalysis::correction_init(string year, TString data){
+void MyAnalysis::correction_init(){
   cout<<"Start initiating JES, JER, and lepton scale/smearing corrections"<<endl;
 
   std::vector<std::pair<std::string, std::string>> dataYearsEras = {
@@ -60,9 +60,9 @@ void MyAnalysis::correction_init(string year, TString data){
   it = totalMapAk8.find("CMS_scale_j_Total");
   jesTotalRefsAk8 = it->second;
 
-  for (const auto& [name, ref] : reducedMapAk8) {
-    std::cout << name << std::endl;
-  }
+//  for (const auto& [name, ref] : reducedMapAk8) {
+//    std::cout << name << std::endl;
+//  }
   
   lastRun = 0;
   apAK4 = std::make_unique<JecApplication::Applier>(JecApplication::Applier::McAK4(*cfg, year, print));
@@ -71,7 +71,7 @@ void MyAnalysis::correction_init(string year, TString data){
   cout<<"End initiating JES, JER, and lepton scale/smearing corrections"<<endl;
 }
 
-void MyAnalysis::correction_analysis(string year, TString data){
+void MyAnalysis::correction_analysis(){
 
   //apply electron scale smearing correction
   Electron_pt_corr.clear();
@@ -81,7 +81,7 @@ void MyAnalysis::correction_analysis(string year, TString data){
       Electron_pt_corr.push_back(0);
     }
     else{
-      auto corr = correction_egmScaleAndSmearing(i, data, year);
+      auto corr = correction_egmScaleAndSmearing(i);
       Electron_pt_corr.push_back(corr.pt_corrected);
     }
   }	
@@ -413,7 +413,25 @@ void MyAnalysis::correction_analysis(string year, TString data){
     TLorentzVector p4MetCorrJerDown = apAK4->correctedMet(metIn, jetsForMet, jerForMet, Rho_fixedGridRhoFastjetAll, systForMetJerDown);
     MET_pt_jerDown=p4MetCorrJerDown.Pt();
     MET_phi_jerDown=p4MetCorrJerDown.Phi();    
-    
+   
+    // Up
+    JecApplication::SystematicOptions systForMetJesTotalUp{};
+    systForMetJesTotalUp.jerVar     = "nom";
+    systForMetJesTotalUp.jesSystRef = jesTotalRefsAk4;
+    systForMetJesTotalUp.jesSystVar = "Up";
+    TLorentzVector p4MetCorrJesTotalUp = apAK4->correctedMet(metIn, jetsForMet, jerForMet, Rho_fixedGridRhoFastjetAll, systForMetJesTotalUp);
+    MET_pt_jesTotalUp = p4MetCorrJesTotalUp.Pt();
+    MET_phi_jesTotalUp = p4MetCorrJesTotalUp.Phi();
+
+    // Down
+    JecApplication::SystematicOptions systForMetJesTotalDown{};
+    systForMetJesTotalDown.jerVar     = "nom";
+    systForMetJesTotalDown.jesSystRef = jesTotalRefsAk4;
+    systForMetJesTotalDown.jesSystVar = "Down";
+    TLorentzVector p4MetCorrJesTotalDown = apAK4->correctedMet(metIn, jetsForMet, jerForMet, Rho_fixedGridRhoFastjetAll, systForMetJesTotalDown);
+    MET_pt_jesTotalDown = p4MetCorrJesTotalDown.Pt();
+    MET_phi_jesTotalDown = p4MetCorrJesTotalDown.Phi();
+
     // --- JES MET Variations ---
     // (Store these in vectors of TLorentzVector if you need them downstream)
     for (int sysIdx = 0; sysIdx < nSys; ++sysIdx) {
@@ -438,7 +456,7 @@ void MyAnalysis::correction_analysis(string year, TString data){
   }
 }    
 
-ElectronCorrections MyAnalysis::correction_egmScaleAndSmearing(int i, TString data, std::string year) {
+ElectronCorrections MyAnalysis::correction_egmScaleAndSmearing(int i) {
 
     ElectronCorrections corr;
 

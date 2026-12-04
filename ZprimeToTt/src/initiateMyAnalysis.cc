@@ -61,40 +61,16 @@
     {"t1EleChEmEF",                        {39,      sizeof(binProb)/sizeof(double) - 1, binProb }},    
     {"t1llMZw",                            {40,      sizeof(binsMz)/sizeof(double) - 1, binsMz}},   
     {"ttM",                                {41,      sizeof(binsMtt)/sizeof(double) - 1, binsMtt}},       
-    {"ttDY",                               {42,      sizeof(binsDYtt)/sizeof(double) - 1, binsDYtt}}, 
-   };
-
-      const std::map<TString, std::tuple<int, int, const double*>> MyAnalysis::varsFA =
-   {
-    {"lep1Pt",                         {0,       sizeof(binsPtH)/sizeof(double) - 1, binsPtH}},
-    {"lep1Eta",                        {1,       sizeof(binsEta)/sizeof(double) - 1, binsEta}},
-    {"lep1Phi",                        {2,       sizeof(binsPhi)/sizeof(double) - 1, binsPhi}},
-    {"lep2Pt",                         {3,       sizeof(binsPtM)/sizeof(double) - 1, binsPtM}},
-    {"lep2Eta",                        {4,       sizeof(binsEta)/sizeof(double) - 1, binsEta}},
-    {"lep2Phi",                        {5,       sizeof(binsPhi)/sizeof(double) - 1, binsPhi}},
-    {"llM",                            {6,       sizeof(binsPtM)/sizeof(double) - 1, binsPtM }},
-    {"llPt",                           {7,       sizeof(binsPtM)/sizeof(double) - 1, binsPtM }},
-    {"llDr",                           {8,       sizeof(binsDr)/sizeof(double) - 1, binsDr}},
-    {"llDphi",                         {9,       sizeof(binsDr)/sizeof(double) - 1, binsDr}},
-    {"jet1Pt",                         {10,      sizeof(binsPtL)/sizeof(double) - 1, binsPtL }},
-    {"jet1Eta",                        {11,      sizeof(binsEta)/sizeof(double) - 1, binsEta}},
-    {"jet1Phi",                        {12,      sizeof(binsPhi)/sizeof(double) - 1, binsPhi}},
-    {"njet",                           {13,      sizeof(binsnJets)/sizeof(double) - 1, binsnJets}},
-    {"nbjet",                          {14,      sizeof(binsnJets)/sizeof(double) - 1, binsnJets}},
-    {"Met",                            {15,      sizeof(binsPtL)/sizeof(double) - 1, binsPtL }},
-    {"MetPhi",                         {16,      sizeof(binsPhi)/sizeof(double) - 1, binsPhi}},
-    {"nVtx",                           {17,      sizeof(binsnVtx)/sizeof(double) - 1, binsnVtx}},
-    {"llMZw",                          {18,      sizeof(binsMz)/sizeof(double) - 1, binsMz}},
-    {"PartTprob",                      {19,      sizeof(binProb)/sizeof(double) - 1, binProb}},
-    {"ttM",                            {20,      sizeof(binsMtt)/sizeof(double) - 1, binsMtt}},
+    {"ttDY",                               {42,      sizeof(binsDYtt)/sizeof(double) - 1, binsDYtt}},
+    {"ttM_reg",                            {43,      sizeof(binsMtt)/sizeof(double) - 1, binsMtt}},    
    };
 
    const std::map<TString, std::tuple<int, int, const double*>> MyAnalysis::varsFullSys =
    {
-    {"ttM",                            {0,      sizeof(binsMtt)/sizeof(double) - 1, binsMtt}},
+    {"ttM_reg",                            {0,      sizeof(binsMtt)/sizeof(double) - 1, binsMtt}},
    };
 
-void MyAnalysis::initiateHists(TString data,string year, bool ifSys){
+void MyAnalysis::initiateHists(bool ifSys){
   cout<<"Start initiating"<<endl;
    h2_jetmap_beforeVeto_all = new TH2F("h2_jetmap_beforeVeto_all","h2_jetmap_beforeVeto_all",100, -5, 5,80, -4, 4);
    h2_jetmap_afterVeto_all = new TH2F("h2_jetmap_afterVeto_all","h2_jetmap_afterVeto_all",100, -5, 5,80, -4, 4);
@@ -124,69 +100,7 @@ void MyAnalysis::initiateHists(TString data,string year, bool ifSys){
       }
     }
   }
-  //HistsFA is used to save nominal histograms in fake control regions
-  HistsFA.resize(channelsFA.size());
-  for (int i=0;i<channelsFA.size();++i){
-    HistsFA[i].resize(regions.size());
-    for (int k=0;k<regions.size();++k){
-      HistsFA[i][k].resize(varsFA.size());
-    }
-  }
-  for (int i=0;i<channelsFA.size();++i){
-    for (int k=0;k<regions.size();++k){
-      for( auto it = varsFA.cbegin() ; it != varsFA.cend() ; ++it ){
-        name<<channelsFA[i]<<"_"<<regions[k]<<"_"<<it->first;
-        h_test = new TH1EFT((name.str()).c_str(),(name.str()).c_str(),std::get<1>(it->second), std::get<2>(it->second));
-        h_test->SetDirectory(0);
-        h_test->StatOverflows(kTRUE);
-        h_test->Sumw2(kTRUE);
-        HistsFA[i][k][std::get<0>(it->second)] = h_test;
-        name.str("");
-      }
-    }
-  }
 
-  //HistsFAUp/Down is used to save systematic uncertainties related to the fake rate estimation	  
-  HistsFAUp.resize(channelsFA.size());
-  for (int i=0;i<channelsFA.size();++i){
-    HistsFAUp[i].resize(regions.size());
-    for (int k=0;k<regions.size();++k){
-      HistsFAUp[i][k].resize(varsFullSys.size());
-      for (int n=0;n<varsFullSys.size();++n){
-        HistsFAUp[i][k][n].resize(sysFA.size());
-      }
-    }
-  }
-  HistsFADown.resize(channelsFA.size());
-  for (int i=0;i<channelsFA.size();++i){
-    HistsFADown[i].resize(regions.size());
-    for (int k=0;k<regions.size();++k){
-      HistsFADown[i][k].resize(varsFullSys.size());
-      for (int n=0;n<varsFullSys.size();++n){
-        HistsFADown[i][k][n].resize(sysFA.size());
-      }
-    }
-  }
-  for (int i=0;i<channelsFA.size();++i){
-    for (int k=0;k<regions.size();++k){
-      for( auto it = varsFullSys.cbegin() ; it != varsFullSys.cend() ; ++it ){
-        for (int n=0;n<sysFA.size();++n){
-          name<<channelsFA[i]<<"_"<<regions[k]<<"_"<<it->first<<"_"<<sysFA[n]<<"_Up";
-          h_test = new TH1EFT((name.str()).c_str(),(name.str()).c_str(),std::get<1>(it->second), std::get<2>(it->second));
-          h_test->SetDirectory(0);
-          h_test->StatOverflows(kTRUE);
-          HistsFAUp[i][k][std::get<0>(it->second)][n] = h_test;
-          name.str("");
-          name<<channelsFA[i]<<"_"<<regions[k]<<"_"<<it->first<<"_"<<sysFA[n]<<"_Down";
-          h_test = new TH1EFT((name.str()).c_str(),(name.str()).c_str(),std::get<1>(it->second), std::get<2>(it->second));
-          h_test->SetDirectory(0);
-          h_test->StatOverflows(kTRUE);
-          HistsFADown[i][k][std::get<0>(it->second)][n] = h_test;
-          name.str("");
-        }
-      }
-    }
-  }
 
   if(data == "mc" && ifSys){
     //HistsSysCompactUp/Down is used to save TH1EFT histograms including systematics that change event weights. Each constant is used to save the weight of events in a new scenario. So instead of keeping n histogram for n systematic variation, we save one histogram with different weights. 
@@ -336,22 +250,150 @@ void MyAnalysis::initiateHists(TString data,string year, bool ifSys){
   }
 
   cout<<"All histograms are initiated"<<endl;
-  tree_out = new TTree("topTag","Top tagging analysis") ;
-  tree_out->Branch("jetPt"      , &jetPt_ , "jetPt/F" ) ;
-  tree_out->Branch("lepPt"      , &lepPt_ , "lepPt/F" ) ;
-  tree_out->Branch("lepPtOjetPt"      , &lepPtOjetPt_ , "lepPtOjetPt/F" ) ;
-  tree_out->Branch("jetMass"      , &jetMass_ , "jetMass/F" ) ;
-  tree_out->Branch("globalParT3_TopbWlv"      , &globalParT3_TopbWlv_ , "globalParT3_TopbWlv/F" ) ;
-  tree_out->Branch("globalParT3_QCD"      , &globalParT3_QCD_ , "globalParT3_QCD/F" ) ;
-  tree_out->Branch("lepIso"      , &lepIso_ , "lepIso/F" ) ;
-  tree_out->Branch("jetSubJet_btagUParTAK4B"      , &jetSubJet_btagUParTAK4B_ , "jetSubJet_btagUParTAK4B/F"  ) ;
-  tree_out->Branch("lepFlavour"      , &lepFlavour_ , "lepFlavour/I" ) ;
-  tree_out->Branch("jetClass"      , &jetClass_ , "jetClass/I" ) ;	  
+  tree_outTopTag = new TTree("topTag","Top tagging analysis") ;
+  tree_outTopTag->Branch("jetPt"      , &jetPt_ , "jetPt/F" ) ;
+  tree_outTopTag->Branch("lepPt"      , &lepPt_ , "lepPt/F" ) ;
+  tree_outTopTag->Branch("lepPtOjetPt"      , &lepPtOjetPt_ , "lepPtOjetPt/F" ) ;
+  tree_outTopTag->Branch("jetMass"      , &jetMass_ , "jetMass/F" ) ;
+  tree_outTopTag->Branch("globalParT3_TopbWlv"      , &globalParT3_TopbWlv_ , "globalParT3_TopbWlv/F" ) ;
+  tree_outTopTag->Branch("globalParT3_QCD"      , &globalParT3_QCD_ , "globalParT3_QCD/F" ) ;
+  tree_outTopTag->Branch("lepIso"      , &lepIso_ , "lepIso/F" ) ;
+  tree_outTopTag->Branch("jetSubJet_btagUParTAK4B"      , &jetSubJet_btagUParTAK4B_ , "jetSubJet_btagUParTAK4B/F"  ) ;
+  tree_outTopTag->Branch("lepFlavour"      , &lepFlavour_ , "lepFlavour/I" ) ;
+  tree_outTopTag->Branch("jetClass"      , &jetClass_ , "jetClass/I" ) ;	  
+
+tree_outMassRegression = new TTree("ttMassRegression","Zprime analysis") ;
+
+  // --- Leptons ---
+  tree_outMassRegression->Branch("ttMassReg_lep1Pt"           , &ttMassReg_lep1Pt           , "ttMassReg_lep1Pt/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_lep1Eta"          , &ttMassReg_lep1Eta          , "ttMassReg_lep1Eta/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_lep1Phi"          , &ttMassReg_lep1Phi          , "ttMassReg_lep1Phi/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_lep1InJet"        , &ttMassReg_lep1InJet        , "ttMassReg_lep1InJet/O" ) ;
+  tree_outMassRegression->Branch("ttMassReg_lep2Pt"           , &ttMassReg_lep2Pt           , "ttMassReg_lep2Pt/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_lep2Eta"          , &ttMassReg_lep2Eta          , "ttMassReg_lep2Eta/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_lep2Phi"          , &ttMassReg_lep2Phi          , "ttMassReg_lep2Phi/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_lep2InJet"        , &ttMassReg_lep2InJet        , "ttMassReg_lep2InJet/O" ) ;
+  tree_outMassRegression->Branch("ttMassReg_llDr"             , &ttMassReg_llDr             , "ttMassReg_llDr/F" ) ;
+
+  // --- Top-tagged AK8 Jets (or visible top candidates) ---
+  tree_outMassRegression->Branch("ttMassReg_topJet1Pt"        , &ttMassReg_topJet1Pt        , "ttMassReg_topJet1Pt/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_topJet1Eta"       , &ttMassReg_topJet1Eta       , "ttMassReg_topJet1Eta/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_topJet1Phi"       , &ttMassReg_topJet1Phi       , "ttMassReg_topJet1Phi/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_topJet1Mass"      , &ttMassReg_topJet1Mass      , "ttMassReg_topJet1Mass/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_topJet1PtlFrac"   , &ttMassReg_topJet1PtlFrac   , "ttMassReg_topJet1PtlFrac/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_topJet1Drlj"      , &ttMassReg_topJet1Drlj      , "ttMassReg_topJet1Drlj/F" ) ;
+
+  tree_outMassRegression->Branch("ttMassReg_topJet2Pt"        , &ttMassReg_topJet2Pt        , "ttMassReg_topJet2Pt/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_topJet2Eta"       , &ttMassReg_topJet2Eta       , "ttMassReg_topJet2Eta/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_topJet2Phi"       , &ttMassReg_topJet2Phi       , "ttMassReg_topJet2Phi/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_topJet2Mass"      , &ttMassReg_topJet2Mass      , "ttMassReg_topJet2Mass/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_topJet2PtlFrac"   , &ttMassReg_topJet2PtlFrac   , "ttMassReg_topJet2PtlFrac/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_topJet2Drlj"      , &ttMassReg_topJet2Drlj      , "ttMassReg_topJet2Drlj/F" ) ;
+
+  tree_outMassRegression->Branch("ttMassReg_ttDphi"           , &ttMassReg_ttDphi           , "ttMassReg_ttDphi/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ttDeta"           , &ttMassReg_ttDeta           , "ttMassReg_ttDeta/F" ) ;
+
+  // --- Reconstructed Tops & ttbar System (post-solver) ---
+  tree_outMassRegression->Branch("ttMassReg_recoTop1Pt"       , &ttMassReg_recoTop1Pt       , "ttMassReg_recoTop1Pt/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_recoTop1Eta"      , &ttMassReg_recoTop1Eta      , "ttMassReg_recoTop1Eta/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_recoTop1Mass"     , &ttMassReg_recoTop1Mass     , "ttMassReg_recoTop1Mass/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_recoTop2Pt"       , &ttMassReg_recoTop2Pt       , "ttMassReg_recoTop2Pt/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_recoTop2Eta"      , &ttMassReg_recoTop2Eta      , "ttMassReg_recoTop2Eta/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_recoTop2Mass"     , &ttMassReg_recoTop2Mass     , "ttMassReg_recoTop2Mass/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ttPt"             , &ttMassReg_ttPt             , "ttMassReg_ttPt/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ttRapidity"       , &ttMassReg_ttRapidity       , "ttMassReg_ttRapidity/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ttDy"             , &ttMassReg_ttDy             , "ttMassReg_ttDy/F" ) ;
+
+  // --- Neutrino Solver Outputs & Quality ---
+  tree_outMassRegression->Branch("ttMassReg_nu1Pt"            , &ttMassReg_nu1Pt            , "ttMassReg_nu1Pt/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_nu2Pt"            , &ttMassReg_nu2Pt            , "ttMassReg_nu2Pt/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_nu1X"             , &ttMassReg_nu1X             , "ttMassReg_nu1X/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_nu2X"             , &ttMassReg_nu2X             , "ttMassReg_nu2X/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_nu1XOverJetP"     , &ttMassReg_nu1XOverJetP     , "ttMassReg_nu1XOverJetP/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_nu2XOverJetP"     , &ttMassReg_nu2XOverJetP     , "ttMassReg_nu2XOverJetP/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_nu1XOverLepP"     , &ttMassReg_nu1XOverLepP     , "ttMassReg_nu1XOverLepP/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_nu2XOverLepP"     , &ttMassReg_nu2XOverLepP     , "ttMassReg_nu2XOverLepP/F" ) ;
+
+  tree_outMassRegression->Branch("ttMassReg_solverOK"         , &ttMassReg_solverOK         , "ttMassReg_solverOK/O" ) ;
+  tree_outMassRegression->Branch("ttMassReg_solverAtEdge"     , &ttMassReg_solverAtEdge     , "ttMassReg_solverAtEdge/O" ) ;
+  tree_outMassRegression->Branch("ttMassReg_chi2Total"        , &ttMassReg_chi2Total        , "ttMassReg_chi2Total/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_chi2M1"           , &ttMassReg_chi2M1           , "ttMassReg_chi2M1/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_chi2M2"           , &ttMassReg_chi2M2           , "ttMassReg_chi2M2/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_chi2Met"          , &ttMassReg_chi2Met          , "ttMassReg_chi2Met/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_chi2Reg"          , &ttMassReg_chi2Reg          , "ttMassReg_chi2Reg/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_solverLambda"     , &ttMassReg_solverLambda     , "ttMassReg_solverLambda/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_metResX"          , &ttMassReg_metResX          , "ttMassReg_metResX/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_metResY"          , &ttMassReg_metResY          , "ttMassReg_metResY/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_metResMag"        , &ttMassReg_metResMag        , "ttMassReg_metResMag/F" ) ;
+
+  // --- MET & Geometry ---
+  tree_outMassRegression->Branch("ttMassReg_metPt"            , &ttMassReg_metPt            , "ttMassReg_metPt/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_metPhi"           , &ttMassReg_metPhi           , "ttMassReg_metPhi/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_metSig"           , &ttMassReg_metSig           , "ttMassReg_metSig/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_metTopJet1DPhi"   , &ttMassReg_metTopJet1DPhi   , "ttMassReg_metTopJet1DPhi/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_metTopJet2DPhi"   , &ttMassReg_metTopJet2DPhi   , "ttMassReg_metTopJet2DPhi/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_metL1DPhi"        , &ttMassReg_metL1DPhi        , "ttMassReg_metL1DPhi/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_metL2DPhi"        , &ttMassReg_metL2DPhi        , "ttMassReg_metL2DPhi/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_metParL1"         , &ttMassReg_metParL1         , "ttMassReg_metParL1/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_metParL2"         , &ttMassReg_metParL2         , "ttMassReg_metParL2/F" ) ;
+
+  // --- Global & Transverse Baselines ---
+  tree_outMassRegression->Branch("ttMassReg_HT"               , &ttMassReg_HT               , "ttMassReg_HT/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ST"               , &ttMassReg_ST               , "ttMassReg_ST/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_visMtt"           , &ttMassReg_visMtt           , "ttMassReg_visMtt/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_visPt"            , &ttMassReg_visPt            , "ttMassReg_visPt/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_visMetMtt"        , &ttMassReg_visMetMtt        , "ttMassReg_visMetMtt/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_mT_l1Met"         , &ttMassReg_mT_l1Met         , "ttMassReg_mT_l1Met/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_mT_l2Met"         , &ttMassReg_mT_l2Met         , "ttMassReg_mT_l2Met/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_nPV"              , &ttMassReg_nPV              , "ttMassReg_nPV/I" ) ;
+
+  // --- AK4 Jets ---
+  tree_outMassRegression->Branch("ttMassReg_nAk4"             , &ttMassReg_nAk4             , "ttMassReg_nAk4/I" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet1Pt"        , &ttMassReg_ak4Jet1Pt        , "ttMassReg_ak4Jet1Pt/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet1Eta"       , &ttMassReg_ak4Jet1Eta       , "ttMassReg_ak4Jet1Eta/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet1Phi"       , &ttMassReg_ak4Jet1Phi       , "ttMassReg_ak4Jet1Phi/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet1Mass"      , &ttMassReg_ak4Jet1Mass      , "ttMassReg_ak4Jet1Mass/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet1Isb"       , &ttMassReg_ak4Jet1Isb       , "ttMassReg_ak4Jet1Isb/O" ) ;
+
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet2Pt"        , &ttMassReg_ak4Jet2Pt        , "ttMassReg_ak4Jet2Pt/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet2Eta"       , &ttMassReg_ak4Jet2Eta       , "ttMassReg_ak4Jet2Eta/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet2Phi"       , &ttMassReg_ak4Jet2Phi       , "ttMassReg_ak4Jet2Phi/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet2Mass"      , &ttMassReg_ak4Jet2Mass      , "ttMassReg_ak4Jet2Mass/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet2Isb"       , &ttMassReg_ak4Jet2Isb       , "ttMassReg_ak4Jet2Isb/O" ) ;
+
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet3Pt"        , &ttMassReg_ak4Jet3Pt        , "ttMassReg_ak4Jet3Pt/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet3Eta"       , &ttMassReg_ak4Jet3Eta       , "ttMassReg_ak4Jet3Eta/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet3Phi"       , &ttMassReg_ak4Jet3Phi       , "ttMassReg_ak4Jet3Phi/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet3Mass"      , &ttMassReg_ak4Jet3Mass      , "ttMassReg_ak4Jet3Mass/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet3Isb"       , &ttMassReg_ak4Jet3Isb       , "ttMassReg_ak4Jet3Isb/O" ) ;
+
+  // --- 0-Tag Lepton-b Pairing (sentinel -999 for cat 1 & 2) ---
+  tree_outMassRegression->Branch("ttMassReg_mL1B1"            , &ttMassReg_mL1B1            , "ttMassReg_mL1B1/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_mL1B2"            , &ttMassReg_mL1B2            , "ttMassReg_mL1B2/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_mL2B1"            , &ttMassReg_mL2B1            , "ttMassReg_mL2B1/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_mL2B2"            , &ttMassReg_mL2B2            , "ttMassReg_mL2B2/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_dRL1B1"           , &ttMassReg_dRL1B1           , "ttMassReg_dRL1B1/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_dRL1B2"           , &ttMassReg_dRL1B2           , "ttMassReg_dRL1B2/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_dRL2B1"           , &ttMassReg_dRL2B1           , "ttMassReg_dRL2B1/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_dRL2B2"           , &ttMassReg_dRL2B2           , "ttMassReg_dRL2B2/F" ) ;
+
+  // --- Category, Targets & Truth Diagnostics ---
+  tree_outMassRegression->Branch("ttMassReg_category"         , &ttMassReg_category         , "ttMassReg_category/I" ) ;
+  tree_outMassRegression->Branch("ttMassReg_recoMtt"          , &ttMassReg_recoMtt          , "ttMassReg_recoMtt/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_genMtt"           , &ttMassReg_genMtt           , "ttMassReg_genMtt/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_genNu1X"          , &ttMassReg_genNu1X          , "ttMassReg_genNu1X/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_genNu2X"          , &ttMassReg_genNu2X          , "ttMassReg_genNu2X/F" ) ;
+
+  // --- Event Metadata ---
+  tree_outMassRegression->Branch("ttMassReg_weight"           , &ttMassReg_weight           , "ttMassReg_weight/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_run"              , &ttMassReg_run              , "ttMassReg_run/I" ) ;
+  tree_outMassRegression->Branch("ttMassReg_lumi"             , &ttMassReg_lumi             , "ttMassReg_lumi/I" ) ;
+  tree_outMassRegression->Branch("ttMassReg_event"            , &ttMassReg_event            , "ttMassReg_event/I" ) ;
 
   cout<<"Output tree is ready to be used"<<endl;
 }
 
-void MyAnalysis::inputs(TString data,string year){
+void MyAnalysis::inputs(){
   string sourceAddress="/groups/mhildret/rgoldouz/run3Analyses/ZprimeToTt/";	
   ROOT::DisableImplicitMT();
   string yearName;
@@ -850,13 +892,15 @@ void MyAnalysis::inputs(TString data,string year){
   csetJetResSF = csetFileJetSF->at("Summer24Prompt24_JRV2_MC_ScaleFactor_AK4PFPuppi");
   csetJetResSFUnc = csetFileJetSF->at("Summer24Prompt24_JRV2_MC_SFUncertainty_AK4PFPuppi");  
 
-//  csetFilePDFScale = CorrectionSet::from_file("/users/rgoldouz/FCNC/NanoAnalysis/bin/lhe_weight_sums.json");
-//  csetPDF = csetFilePDFScale->at("pdf_weight_sums");
-//  csetScale = csetFilePDFScale->at("qcd_scale_weight_sums");
-//
+  csetFilePDFScale = CorrectionSet::from_file("/groups/mhildret/rgoldouz/run3Analyses/ZprimeToTt/bin/lhe_weight_sums.json");
+  csetPDF = csetFilePDFScale->at("pdf_weight_sums");
+  csetScale = csetFilePDFScale->at("qcd_scale_weight_sums");
+
   nominalWeights.assign(sys.size(), 1);
   sysUpWeights.assign(sys.size(), 1);
   sysDownWeights.assign(sys.size(), 1);
+
+  massRegressor_.loadModels("/groups/mhildret/rgoldouz/run3Analyses/ZprimeToTt/ML/models");  
 //  rc.init(rochesterFile);
 //
 //  cout<<"Setting MVA"<<endl;
@@ -879,7 +923,7 @@ void MyAnalysis::inputs(TString data,string year){
 }
 
 
-void MyAnalysis::endHists(TString data,string year, bool ifSys,TFile& outfile){
+void MyAnalysis::endHists(bool ifSys,TFile& outfile){
   h2_jetmap_beforeVeto_all->Write("",TObject::kOverwrite);
   h2_jetmap_afterVeto_all->Write("",TObject::kOverwrite);
   h2_jetmap_beforeVeto_1j1l->Write("",TObject::kOverwrite);
@@ -891,8 +935,12 @@ void MyAnalysis::endHists(TString data,string year, bool ifSys,TFile& outfile){
   delete h2_jetmap_beforeVeto_1j1l;
   delete h2_jetmap_afterVeto_1j1l;
   delete h2_jetmap_beforeVeto_tj;
-  delete h2_jetmap_afterVeto_tj;	
+  delete h2_jetmap_afterVeto_tj;
+
+  TDirectory* compactDir = outfile.mkdir("NominalHists");
   for (int i=0;i<channels.size();++i){
+    TDirectory* channelDir = compactDir->mkdir(channels[i].Data());
+    channelDir->cd();	  
     for (int k=0;k<regions.size();++k){
       for (int l=0;l<vars.size();++l){
         Hists[i][k][l]  ->Write("",TObject::kOverwrite);
@@ -901,72 +949,63 @@ void MyAnalysis::endHists(TString data,string year, bool ifSys,TFile& outfile){
     }
   }
 
-  for (int i=0;i<channelsFA.size();++i){
-    for (int k=0;k<regions.size();++k){
-      for (int l=0;l<varsFA.size();++l){
-        HistsFA[i][k][l]  ->Write("",TObject::kOverwrite);
-        delete HistsFA[i][k][l];
+  outfile.cd();
+
+  if (data == "mc" && ifSys) {
+      // Compact systematic histograms
+      TDirectory* compactDir = outfile.mkdir("CompactSys");
+      for (int i = 0; i < channelsSys.size(); ++i) {
+          TDirectory* channelDir = compactDir->mkdir(channelsSys[i].Data());
+          channelDir->cd();
+          for (int k = 0; k < regions.size(); ++k) {
+              for (int l = 0; l < vars.size(); ++l) {
+  
+                  HistsSysCompactUp[i][k][l]->Write("", TObject::kOverwrite);
+                  delete HistsSysCompactUp[i][k][l];
+  
+                  HistsSysCompactDown[i][k][l]->Write("", TObject::kOverwrite);
+                  delete HistsSysCompactDown[i][k][l];
+  
+                  for (int n = 0; n < sysNormal.size(); ++n) {
+                      HistsNormalSysUp[i][k][l][n]->Write("", TObject::kOverwrite);
+                      HistsNormalSysDown[i][k][l][n]->Write("", TObject::kOverwrite);
+  
+                      delete HistsNormalSysUp[i][k][l][n];
+                      delete HistsNormalSysDown[i][k][l][n];
+                  }
+              }
+          }
       }
-    }
+  
+      // Final systematic histograms
+      TDirectory* finalDir = outfile.mkdir("FinalSys");
+  
+      for (int i = 0; i < channelsSys.size(); ++i) {
+          TDirectory* channelDir = finalDir->mkdir(channelsSys[i].Data());
+          channelDir->cd();
+          for (int k = 0; k < regions.size(); ++k) {
+              for (int l = 0; l < varsFullSys.size(); ++l) {
+                  HistsTh[i][k][l]->Write("", TObject::kOverwrite);
+                  delete HistsTh[i][k][l];
+                  for (int n = 0; n < sys.size(); ++n) {
+                      HistsSysUp[i][k][l][n]->Write("", TObject::kOverwrite);
+                      HistsSysDown[i][k][l][n]->Write("", TObject::kOverwrite);
+                      delete HistsSysUp[i][k][l][n];
+                      delete HistsSysDown[i][k][l][n];
+                  }
+              }
+          }
+      }
+      outfile.cd();
   }
 
-  for (int i=0;i<channelsFA.size();++i){
-    for (int k=0;k<regions.size();++k){
-      for (int l=0;l<varsFullSys.size();++l){
-        for (int n=0;n<sysFA.size();++n){
-          HistsFAUp[i][k][l][n]->Write("",TObject::kOverwrite);
-          HistsFADown[i][k][l][n]->Write("",TObject::kOverwrite);
-          delete HistsFAUp[i][k][l][n];
-          delete HistsFADown[i][k][l][n];
-        }
-      }	  
-    }
-  }
-  if (data == "mc" && ifSys){
-    outfile.mkdir("CompactSys");
-    outfile.cd("CompactSys/");	  
-    for (int i=0;i<channelsSys.size();++i){
-      for (int k=0;k<regions.size();++k){
-        for (int l=0;l<vars.size();++l){
-          HistsSysCompactUp[i][k][l]->Write("",TObject::kOverwrite);
-          delete HistsSysCompactUp[i][k][l];
-          HistsSysCompactDown[i][k][l]->Write("",TObject::kOverwrite);
-          delete HistsSysCompactDown[i][k][l];
-          for (int n=0;n<sysNormal.size();++n){
-            HistsNormalSysUp[i][k][l][n]->Write("",TObject::kOverwrite);
-            HistsNormalSysDown[i][k][l][n]->Write("",TObject::kOverwrite);
-            delete HistsNormalSysUp[i][k][l][n];
-            delete HistsNormalSysDown[i][k][l][n];
-          }
-        }
-      }
-    }
-    outfile.cd("");
-    outfile.mkdir("FinalSys");
-    outfile.cd("FinalSys/");    
-    for (int i=0;i<channelsSys.size();++i){
-      for (int k=0;k<regions.size();++k){
-        for (int l=0;l<varsFullSys.size();++l){
-	  HistsTh[i][k][l]->Write("",TObject::kOverwrite);
-          delete HistsTh[i][k][l];
-          for (int n=0;n<sys.size();++n){
-            HistsSysUp[i][k][l][n]->Write("",TObject::kOverwrite);
-            HistsSysDown[i][k][l][n]->Write("",TObject::kOverwrite);
-            delete HistsSysUp[i][k][l][n];
-            delete HistsSysDown[i][k][l][n];
-          }
-        }
-      }
-    }
-    outfile.cd("");    
-  }
-  tree_out->Write();
-  delete tree_out;
+  tree_outTopTag->Write();
+  delete tree_outTopTag;
+  tree_outMassRegression->Write();
+  delete tree_outMassRegression;
 
   Hists.clear();
   Hists.shrink_to_fit();
-  HistsFA.clear();
-  HistsFA.shrink_to_fit();
 //  cout<<"Hists cleaned"<<endl;
   if(ifSys){
     HistsSysUp.clear();

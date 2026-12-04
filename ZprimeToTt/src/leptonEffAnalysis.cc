@@ -125,7 +125,7 @@ bool MyAnalysis::leptonEffAnalysis_isTagEle(int l){
 }
 
 
-void MyAnalysis::leptonEffAnalysis_analysis(TString data, TString dataset, TString year, float weight){
+void MyAnalysis::leptonEffAnalysis_analysis(float weight){
 
 // First apply the single lepton trigger
   bool triggerPass=false;

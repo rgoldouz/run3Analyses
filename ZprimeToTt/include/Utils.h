@@ -106,5 +106,33 @@ void resetVecIntofInt(std::vector<std::vector<int>> &K);
 void resetVecInt(std::vector<int> &K);
 void resetVecFloat(std::vector<float> &K);
 void resetVecFloatOfFloat(std::vector<std::vector<float>> &K);
+// In include/Utils.h (make sure #include <TLorentzVector.h> is at the top)
+struct SolverResult {
+    bool ok = false;
+    bool atEdge = false;
+    double chi2 = -999.0;
+    double chi2_m1 = -999.0;
+    double chi2_m2 = -999.0;
+    double chi2_met = -999.0;
+    double chi2_reg = -999.0;
+    double x1 = -999.0;
+    double x2 = -999.0;
+    double m1 = -999.0;
+    double m2 = -999.0;
+    double lambda = -999.0;
+    double dphi = -999.0;
+    double metResX = -999.0;
+    double metResY = -999.0;
+    TLorentzVector nu1;
+    TLorentzVector nu2;
+};
+
+SolverResult solveNeutrinosChi2(
+    const TLorentzVector& lep1,
+    const TLorentzVector& lep2,
+    const TLorentzVector& jet1,
+    const TLorentzVector& jet2,
+    double METx, double METy
+);
 
 #endif
