@@ -1,0 +1,106 @@
+cmssw_setup:
+  image: gitlab-registry.cern.ch/cms-cloud/cmssw-docker/al9-cms:latest
+  tags:
+    - cvmfs                                 # This mounts both /cvmsfs and /eos
+  variables:
+    CMS_PATH: /cvmfs/cms.cern.ch
+    CMSSW_RELEASE: CMSSW_15_0_5
+  id_tokens:
+    MY_JOB_JWT:                               # To get a CAT certificate for grid access
+      aud: "cms-cat-grid-proxy-service.app.cern.ch"
+  script:
+    - set +u && source ${CMS_PATH}/cmsset_default.sh; set -u
+    - cmsrel ${CMSSW_RELEASE}
+    - mkdir ${CMSSW_RELEASE}/src/${CI_PROJECT_NAME}
+    - shopt -s extglob
+    - mv !(${CMSSW_RELEASE}) ${CMSSW_RELEASE}/src/${CI_PROJECT_NAME}
+    - cd ${CMSSW_RELEASE}/src/${CI_PROJECT_NAME}
+    - cmsenv
+    - cd ApplyOnMiniAOD
+    - scram b -j8
+    - cd test/
+    # Run the job
+    - cmsRun applyJecAndJvm_cfg.py
+    - mkdir -p ${CI_PROJECT_DIR}/output_${CI_JOB_NAME}
+    - mv output*.* ${CI_PROJECT_DIR}/output_${CI_JOB_NAME}
+  artifacts:
+    paths:
+      - output_${CI_JOB_NAME}
+
+root_setup_lite:
+  image: registry.cern.ch/docker.io/rootproject/root:latest
+  tags:
+    - cvmfs
+  variables:
+    CMS_PATH: /cvmfs/cms.cern.ch
+  script:
+    - pwd
+    - ls
+    #- git clone --recursive https://github.com/cms-nanoAOD/correctionlib.git
+    #- cd correctionlib
+    #- make PYTHON=/usr/bin/python3.13
+    #- make install PREFIX=/usr/local
+    #- cd ..
+    - make -C corrlib lib/libcorrectionlib.so PYINC=
+    - root -l -b -q applyJecAndJvmLite.C > output.txt
+    - cat output.txt
+    - mkdir -p ${CI_PROJECT_DIR}/output_${CI_JOB_NAME}
+    - mv output.txt ${CI_PROJECT_DIR}/output_${CI_JOB_NAME}
+  artifacts:
+    paths:
+      - output_${CI_JOB_NAME}
+
+
+root_setup_full:
+  image: gitlab-registry.cern.ch/cms-cloud/root-vnc:root6.36.02-python3.12
+  tags:
+    - cvmfs
+  script:
+    - pwd
+    - ls
+    #- git clone --recursive https://github.com/cms-nanoAOD/correctionlib.git
+    #- cd correctionlib
+    #- make PYTHON=/usr/bin/python3          # Needs this as it has python3-config
+    #- make install PREFIX=/usr/local/venv   # Together with the existing stuff
+    #- cd ../ApplyOnNanoAOD
+    # Build the C++ library loaded by the ROOT macro from ../corrlib/lib.
+    - make -C corrlib lib/libcorrectionlib.so PYINC=
+    - cd ApplyOnNanoAOD
+    - pip install -r requirements.txt
+    - root -b -q applyJecAndJvm.C > outputLog.txt
+    - PYTHONNOUSERSITE=1 python3 plotOutputHist.py
+    - mkdir -p ${CI_PROJECT_DIR}/output_${CI_JOB_NAME}
+    - mv output*.* ${CI_PROJECT_DIR}/output_${CI_JOB_NAME}
+  artifacts:
+    paths:
+      - output_${CI_JOB_NAME}
+
+python_setup_lite:
+  image: registry.cern.ch/docker.io/library/python:3.9
+  tags:
+    - cvmfs
+  script:
+    - cd ApplyOnNanoAOD/ForPythonUser
+    - pip install -r requirements.txt
+    - python applyJecAndJvmLite.py  > output.txt
+    - cat output.txt
+    - mkdir -p ${CI_PROJECT_DIR}/output_${CI_JOB_NAME}
+    - mv output.txt ${CI_PROJECT_DIR}/output_${CI_JOB_NAME}
+  artifacts:
+    paths:
+      - output_${CI_JOB_NAME}
+
+python_setup_full:                          # In this image: ROOT for plots, pip install correctionlib for corrections
+  image: gitlab-registry.cern.ch/cms-cloud/root-vnc:root6.36.02-python3.12
+  tags:
+    - cvmfs
+  script:
+    - cd ApplyOnNanoAOD/ForPythonUser
+    - pip install -r requirements-full.txt
+    - python applyJecAndJvm.py > outputLog.txt
+    - PYTHONNOUSERSITE=1 python ../plotOutputHist.py --config ../../JecConfigAK4.json
+    - mkdir -p ${CI_PROJECT_DIR}/output_${CI_JOB_NAME}
+    - mv output*.* ${CI_PROJECT_DIR}/output_${CI_JOB_NAME}
+  artifacts:
+    paths:
+      - output_${CI_JOB_NAME}
