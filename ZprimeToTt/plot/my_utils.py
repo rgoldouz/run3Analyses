@@ -541,10 +541,8 @@ def cutFlowTable(hists, samples, regions, ch, year,caption='2016', nsig=6):
 
 def stackPlots(hists, SignalHists, Fnames,FnamesS,errorRatio, folder='folder', ch = "channel", reg = "region", year='2016', var="sample", varname="v"):
     Blinded=False
-
-#    if ch=="3lonZ" or ch=="3loffZhigh" or ch=="2lss":
-#        if reg=="1bLj" or reg== "1bHj":
-#            Blinded=True
+    if reg in ["2t","1b1t"]:
+        Blinded=True
     if not os.path.exists(folder):
        os.makedirs(folder)            
     if not os.path.exists(folder +'/'+year):
@@ -647,7 +645,7 @@ def stackPlots(hists, SignalHists, Fnames,FnamesS,errorRatio, folder='folder', c
     error_total.SetFillStyle(3004)
     error_total.Draw("2same")
 
-    Lumi = '138'
+    Lumi = '109.95'
     if (year == '2016preVFP'):
         Lumi = '19.52'
     if (year == '2016postVFP'):

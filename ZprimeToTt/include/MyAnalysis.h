@@ -4323,9 +4323,12 @@ public :
    double miniRelIso=0.4 ;
    double sip3d=8;
    bool vetoMap;
+   bool metFilterPass;
    bool jethasTopB(float eta, float phi);
    std::unique_ptr<correction::CorrectionSet> csetFileEleSF;
    std::shared_ptr<const correction::Correction> csetEleIdReco;
+   std::unique_ptr<correction::CorrectionSet> csetFileEleHLT;
+   std::shared_ptr<const correction::Correction> csetEleHLT;
 
    std::unique_ptr<correction::CorrectionSet> csetFileMuSF;
    std::shared_ptr<const correction::Correction> csetMuReco;
@@ -4537,6 +4540,7 @@ public :
    string rochesterFile;
    string btagFile;
    string eleSF;
+   string eleHLT;
    string eleSS;
    string muSF;
    string muSFExtra;

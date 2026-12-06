@@ -815,6 +815,7 @@ void MyAnalysis::inputs(){
 // https://cms-analysis-corrections.docs.cern.ch/#24cdereprocessingfghiprompt-summer24 	  
     eleSF = sourceAddress + "input/Run3SF/EGM/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/latest/electron.json.gz";
     eleSS =  sourceAddress + "input/Run3SF/EGM/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/latest/electronSS_EtDependent.json.gz";
+    eleHLT = sourceAddress + "input/Run3SF/EGM/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/latest/electronHlt.json.gz";
     muSFExtra = sourceAddress + "input/Run3SF/MUO/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/latest/muon_Z.json.gz";
     muSF = sourceAddress + "input/Run3SF/MUO/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/latest/muon_HighPt.json.gz";
     puSF = sourceAddress + "input/Run3SF/LUM/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/latest/puWeights_CDEFGHI.json.gz";
@@ -863,6 +864,9 @@ void MyAnalysis::inputs(){
   csetFileElectronSS = CorrectionSet::from_file(eleSS);
   csetElectronScale = csetFileElectronSS->compound().at("Scale");
   csetElectronSmear = csetFileElectronSS->at("SmearAndSyst");
+
+  csetFileEleHLT = CorrectionSet::from_file(eleHLT);
+  csetEleHLT = csetFileEleHLT->at("Electron-HLT-SF");
 
   csetFileMuSF = CorrectionSet::from_file(muSF);
   csetMuReco = csetFileMuSF->at("NUM_GlobalMuons_DEN_TrackerMuonProbes");

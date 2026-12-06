@@ -95,9 +95,13 @@ void printMemoryUsage() {
     std::cout << "Memory usage: " << r_usage.ru_maxrss/1000000.0 << " GB" << std::endl;
 }
 
-float topPtPowheg(float pt){
-  return (0.973 - (0.000134 * pt) + (0.103 * exp(pt * (-0.0118))));
+float topPtPowheg(float pt) {
+    const float nominal = 0.973f - 0.000134f * pt + 0.103f * exp(-0.0118f * pt);
+    const float correction = 0.991f + 0.000075f * pt;
+
+    return nominal * correction;
 }
+
 
 float topPtMGLO(float x){
   return (0.688 -  0.0000174*x + 0.824*exp(-0.0000253*x)/(pow(x,0.2185)));
@@ -247,11 +251,9 @@ void MyAnalysis::Loop(TString fname, TString data_, TString dataset_ ,string yea
 
   WCFit *eft_fit;
 
-  TLorentzVector wp, wm, b, ab, top, atop;
   TLorentzVector recoTop, recoBjet, recoW, recoNu, recoL1, recoL2, highPtMu;
   TLorentzVector recoTop2, recoTop1;
   bool leptonPass;
-  bool metFilterPass;
   int chNonIso;
   int chIso;
   int chOSppWeighted;
@@ -573,19 +575,25 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
 //##//cout<<eft_fit->getCoefficient("ctp","ctp")<<endl;
 //##    delete eft_fit; 
 
-   if(data == "mc" && fname.Contains("TT_")){
-      for (int l=0;l<nGenPart;l++){
-        if(GenPart_status[l]<30 && GenPart_status[l]>20 && GenPart_pdgId[l]==24) wp.SetPtEtaPhiM(GenPart_pt[l], GenPart_eta[l], GenPart_phi[l], GenPart_mass[l]) ;
-        if(GenPart_status[l]<30 && GenPart_status[l]>20 && GenPart_pdgId[l]==-24) wm.SetPtEtaPhiM(GenPart_pt[l], GenPart_eta[l], GenPart_phi[l], GenPart_mass[l]) ;
-        if(GenPart_status[l]<30 && GenPart_status[l]>20 && GenPart_pdgId[l]==5) b.SetPtEtaPhiM(GenPart_pt[l], GenPart_eta[l], GenPart_phi[l], GenPart_mass[l]) ;
-        if(GenPart_status[l]<30 && GenPart_status[l]>20 && GenPart_pdgId[l]==-5) ab.SetPtEtaPhiM(GenPart_pt[l], GenPart_eta[l], GenPart_phi[l], GenPart_mass[l]) ;
-        if(GenPart_status[l]<30 && GenPart_status[l]>20 && GenPart_pdgId[l]==6) top.SetPtEtaPhiM(GenPart_pt[l], GenPart_eta[l], GenPart_phi[l], GenPart_mass[l]) ;
-        if(GenPart_status[l]<30 && GenPart_status[l]>20 && GenPart_pdgId[l]==-6) atop.SetPtEtaPhiM(GenPart_pt[l], GenPart_eta[l], GenPart_phi[l], GenPart_mass[l]) ;
+    if (data == "mc" && fname.Contains("TT_")) {
+      float ptTop  = -1.f;
+      float ptATop = -1.f;
+      for (int l = 0; l < nGenPart; l++) {
+        // Select the last copy of the top quarks
+        if (!(GenPart_statusFlags[l] & (1 << 13)))
+            continue;
+        if (GenPart_pdgId[l] == 6)
+            ptTop = GenPart_pt[l];
+        else if (GenPart_pdgId[l] == -6)
+            ptATop = GenPart_pt[l];
       }
-      weight_topPt =  sqrt(topPt((wp + b).Pt()) * topPt((wm + ab).Pt())); 
-     if (overlapRemoval(15.0, 5.0, 0.4, false,false)) {
-       continue;
-     }
+      if (ptTop > 0.f && ptATop > 0.f) {
+        weight_topPt = sqrt(
+            topPtPowheg(ptTop) *
+            topPtPowheg(ptATop)
+        );
+      }	   
+      if (overlapRemoval(15.0, 5.0, 0.4, false,false))  continue;
    }
    if(data == "mc" && fname.Contains("TTG")){
      if (overlapRemoval(15.0, 5.0, 0.4, false,true)) {
@@ -598,8 +606,29 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
    //select your object candidates
    correction_analysis();
    objectSelection();
- 
-   if(ifTopTagSF && data == "mc")  topTagEffAnalysis(weight_Lumi * signnum_typical(LHEWeight_originalXWGTUP));
+
+//MET noise filters 2024
+   if (Flag_goodVertices  &&  Flag_globalSuperTightHalo2016Filter && Flag_EcalDeadCellTriggerPrimitiveFilter && Flag_BadPFMuonFilter && Flag_eeBadScFilter && Flag_ecalBadCalibFilter && Flag_BadPFMuonDzFilter) metFilterPass = true;
+
+//Check the jet veto map
+   for (int l=0;l<nFatJet;l++){
+     if(abs(FatJet_eta[l]) > 2.4 || FatJet_pt[l]<200) continue;
+     if(!passAK4PuppiJetID(FatJet_neHEF[l],FatJet_neEmEF[l],FatJet_nConstituents[l],FatJet_chHEF[l],FatJet_chMultiplicity[l],FatJet_muEF[l],FatJet_chEmEF[l])) continue;
+     h2_jetmap_beforeVeto_all->Fill(FatJet_eta[l],FatJet_phi[l]);
+     if (jetVetoMaps_H->GetBinContent(jetVetoMaps_H->GetXaxis()->FindBin(FatJet_eta[l]),jetVetoMaps_H->GetYaxis()->FindBin(FatJet_phi[l]))==0) h2_jetmap_afterVeto_all->Fill(FatJet_eta[l],FatJet_phi[l]);
+     for (size_t i = 0; i < selectedNonIsoLeptons->size(); ++i) {
+       if(deltaR(FatJet_eta[l], FatJet_phi[l], (*selectedNonIsoLeptons)[i]->eta_, (*selectedNonIsoLeptons)[i]->phi_) < 0.8) {
+         h2_jetmap_beforeVeto_1j1l->Fill(FatJet_eta[l],FatJet_phi[l]);
+         if(jetVetoMaps_H->GetBinContent(jetVetoMaps_H->GetXaxis()->FindBin(FatJet_eta[l]),jetVetoMaps_H->GetYaxis()->FindBin(FatJet_phi[l]))==0) h2_jetmap_afterVeto_1j1l->Fill(FatJet_eta[l],FatJet_phi[l]);
+         if(FatJet_globalParT3_TopbWev[l]>0.5 || FatJet_globalParT3_TopbWmv[l]>0.5){
+           h2_jetmap_beforeVeto_tj->Fill(FatJet_eta[l],FatJet_phi[l]);
+           if(jetVetoMaps_H->GetBinContent(jetVetoMaps_H->GetXaxis()->FindBin(FatJet_eta[l]),jetVetoMaps_H->GetYaxis()->FindBin(FatJet_phi[l]))==0) h2_jetmap_afterVeto_tj->Fill(FatJet_eta[l],FatJet_phi[l]);
+         }
+       }
+     }
+   }
+// Do analysis for finding top tag SF + lepton SFs
+   if(ifTopTagSF && data == "mc")  topTagEffAnalysis(weight_Lumi * signnum_typical(LHEWeight_originalXWGTUP) * weight_topPt);
    if(ifTopTagSF && data != "mc")  topTagEffAnalysis(1);
 
    if(ifLeptonEff && data == "mc") leptonEffAnalysis_analysis(weight_Lumi * signnum_typical(LHEWeight_originalXWGTUP));
@@ -847,27 +876,6 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
       }
     }
 
-//MET noise filters 2024
-    if (Flag_goodVertices  &&  Flag_globalSuperTightHalo2016Filter && Flag_EcalDeadCellTriggerPrimitiveFilter && Flag_BadPFMuonFilter && Flag_eeBadScFilter && Flag_ecalBadCalibFilter && Flag_BadPFMuonDzFilter) metFilterPass = true;
-
-//Check the jet veto map    
-    for (int l=0;l<nFatJet;l++){
-      if(abs(FatJet_eta[l]) > 2.4 || FatJet_pt[l]<200) continue;
-      if(!passAK4PuppiJetID(FatJet_neHEF[l],FatJet_neEmEF[l],FatJet_nConstituents[l],FatJet_chHEF[l],FatJet_chMultiplicity[l],FatJet_muEF[l],FatJet_chEmEF[l])) continue;
-      h2_jetmap_beforeVeto_all->Fill(FatJet_eta[l],FatJet_phi[l]);
-      if (jetVetoMaps_H->GetBinContent(jetVetoMaps_H->GetXaxis()->FindBin(FatJet_eta[l]),jetVetoMaps_H->GetYaxis()->FindBin(FatJet_phi[l]))==0) h2_jetmap_afterVeto_all->Fill(FatJet_eta[l],FatJet_phi[l]);
-      for (size_t i = 0; i < selectedNonIsoLeptons->size(); ++i) {
-        if(deltaR(FatJet_eta[l], FatJet_phi[l], (*selectedNonIsoLeptons)[i]->eta_, (*selectedNonIsoLeptons)[i]->phi_) < 0.8) {
-          h2_jetmap_beforeVeto_1j1l->Fill(FatJet_eta[l],FatJet_phi[l]);
-          if(jetVetoMaps_H->GetBinContent(jetVetoMaps_H->GetXaxis()->FindBin(FatJet_eta[l]),jetVetoMaps_H->GetYaxis()->FindBin(FatJet_phi[l]))==0) h2_jetmap_afterVeto_1j1l->Fill(FatJet_eta[l],FatJet_phi[l]);		
-          if(FatJet_globalParT3_TopbWev[l]>0.5 || FatJet_globalParT3_TopbWmv[l]>0.5){
-            h2_jetmap_beforeVeto_tj->Fill(FatJet_eta[l],FatJet_phi[l]);		  
-	    if(jetVetoMaps_H->GetBinContent(jetVetoMaps_H->GetXaxis()->FindBin(FatJet_eta[l]),jetVetoMaps_H->GetYaxis()->FindBin(FatJet_phi[l]))==0) h2_jetmap_afterVeto_tj->Fill(FatJet_eta[l],FatJet_phi[l]);
-	  }  
-	}  
-      }
-    }
-
 //pre selection    
     bool preSelection=true;
     if(!metFilterPass || !trigger() || selectedNonIsoLeptons->size() != 2 || vetoMap) preSelection=false;
@@ -886,7 +894,8 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
             nominalWeights[getVecPos(sys,"muReco")] *
             nominalWeights[getVecPos(sys,"muId")] *
             nominalWeights[getVecPos(sys,"bcTagSfUnCorr")] *
-            nominalWeights[getVecPos(sys,"topTagSF")];
+            nominalWeights[getVecPos(sys,"topTagSF")] *
+	    weight_topPt;
 //            std::cout << "weight_Lumi=" << weight_Lumi
 //                  << " (sign=" << signnum_typical(LHEWeight_originalXWGTUP) << ")"
 //                  << ", pu="            << nominalWeights[getVecPos(sys, "pu")]

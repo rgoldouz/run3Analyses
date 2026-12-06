@@ -177,11 +177,6 @@ void MyAnalysis::objectSelection(){
     for (int l = 0; l < nFatJet; ++l) {
       // Jet eta and ID
       if (std::abs(FatJet_eta[l]) > 2.4 || !passAK4PuppiJetID(FatJet_neHEF[l], FatJet_neEmEF[l], FatJet_nConstituents[l],FatJet_chHEF[l], FatJet_chMultiplicity[l], FatJet_muEF[l],FatJet_chEmEF[l])) continue;
-      // Jet vetomap
-      if (jetVetoMaps_H->GetBinContent(jetVetoMaps_H->GetXaxis()->FindBin(FatJet_eta[l]),jetVetoMaps_H->GetYaxis()->FindBin(FatJet_phi[l])) > 0) {
-        vetoMap = true;
-        continue;
-      }
       if (FatJet_pt_corr[l] > 200. && FatJet_mass[l] > 20.)   selectedJets08All->push_back(new jet_candidate(
           FatJet_pt_corr[l], FatJet_eta[l], FatJet_phi[l], FatJet_mass[l],
           0, year, 0, l, NtopPartons, 2, 0, FatJet_mass[l],
@@ -454,7 +449,19 @@ void MyAnalysis::objectSelection(){
       sysDownWeights[getVecPos(sys,"LTagSfUnCorr")] = 1;
     }      
 
-//
+//      // Jet vetomap
+  for (size_t l = 0; l < selectedJets08->size(); ++l) {
+    auto* jet = (*selectedJets08)[l];	  
+    if (jetVetoMaps_H->GetBinContent(jetVetoMaps_H->GetXaxis()->FindBin(jet->eta_),jetVetoMaps_H->GetYaxis()->FindBin(jet->phi_)) > 0) {
+        vetoMap = true;
+    }
+  }
+  for (size_t l = 0; l < selectedJets->size(); ++l) {
+    auto* jet = (*selectedJets)[l];
+    if (jetVetoMaps_H->GetBinContent(jetVetoMaps_H->GetXaxis()->FindBin(jet->eta_),jetVetoMaps_H->GetYaxis()->FindBin(jet->phi_)) > 0) {
+        vetoMap = true;
+    }
+  }
 ////PU reweighting
     if(data == "mc" && year == "2024"){
       nominalWeights[getVecPos(sys,"pu")] = csetPu->evaluate({Pileup_nTrueInt, "nominal"});
@@ -491,9 +498,11 @@ void MyAnalysis::objectSelection(){
       if (jet->lepIndex_ < 0) continue;
 
       globalParT3_QCD_ = FatJet_globalParT3_QCD[jet->indice_];
-      jetSubJet_btagUParTAK4B_ = std::max(
-          SubJet_btagUParTAK4B[FatJet_subJetIdx1[jet->indice_]],
-          SubJet_btagUParTAK4B[FatJet_subJetIdx2[jet->indice_]]);
+      int sjIdx1 = FatJet_subJetIdx1[jet->indice_];
+      int sjIdx2 = FatJet_subJetIdx2[jet->indice_];
+      float sjBtag1 = (sjIdx1 >= 0) ? SubJet_btagUParTAK4B[sjIdx1] : -1.f;
+      float sjBtag2 = (sjIdx2 >= 0) ? SubJet_btagUParTAK4B[sjIdx2] : -1.f;
+      jetSubJet_btagUParTAK4B_ = std::max(sjBtag1, sjBtag2);
       if (jet->lepFlavor_ == 1) {
         lepPtOjetPt_ = Electron_pt[jet->lepIndex_] / jet->pt_;
         lepIso_ = Electron_miniPFRelIso_all[jet->lepIndex_];
