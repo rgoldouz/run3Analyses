@@ -153,9 +153,12 @@ void MyAnalysis::Analyze(TString fname, TString data_, TString dataset_ ,string 
 
 void MyAnalysis::Loop(TString fname, TString data_, TString dataset_ ,string year_, TString Run, float xs, float lumi, float Nevent, int iseft, int nRuns, int onlyGen, float puFrac, MyAnalysis *Evt, Long64_t start, Long64_t end){
 //*** decide if you want to run with or without saving systematic uncertainty histograms
-  bool ifSys=true;
-  bool ifTopTagSF=true;
-  bool ifLeptonEff=true;
+//  bool ifSys=true;
+//  bool ifTopTagSF=true;
+//  bool ifLeptonEff=true;
+  bool ifSys=false;
+  bool ifTopTagSF=false;
+  bool ifLeptonEff=false;  
 //*** make the histograms and all needed information ready to start the analysis 
   initiateHists(ifSys);
   if(ifTopTagSF) topTagEffAnalysis_init();
@@ -225,6 +228,20 @@ void MyAnalysis::Loop(TString fname, TString data_, TString dataset_ ,string yea
 
   TH1F  *cutFlow = new TH1F("cutFlow","cutFlow",20,0,20);
   TH1F  *cutFlowFinal = new TH1F("cutFlowFinal","cutFlowFinal",20,0,20);
+  TH1F  *l1pt = new TH1F("l1pt","l1pt",30,0,300);
+  TH1F  *l2pt = new TH1F("l2pt","l2pt",30,0,300);  
+  TH1F  *l1eta = new TH1F("l1eta","l1eta",20,-5,5);
+  TH1F  *l2eta = new TH1F("l2eta","l2eta",20,-5,5);
+	const int nElePtBins = 13;
+	const double elePtBins[nElePtBins + 1] = {
+	    20., 40., 50., 60., 80., 100., 150., 200., 300., 400., 600., 800., 1200., 2000.
+	};
+	
+	TH1F* h_ele_den = new TH1F("h_ele_den", "LHE Electrons in Acceptance;LHE Electron p_{T} [GeV];Electrons", nElePtBins, elePtBins);
+	TH1F* h_ele_num = new TH1F("h_ele_num", "Matched Selected Electrons;LHE Electron p_{T} [GeV];Electrons", nElePtBins, elePtBins);
+	h_ele_den->Sumw2();
+	h_ele_num->Sumw2();  
+
   TH1F  *tagEff = new TH1F("tagEff","tagEff",20,0,20);
   TH1F  *mass2 = new TH1F("mass2","mass2",100,0,6000);
   TH1F  *mass1 = new TH1F("mass1","mass1",100,0,6000);
@@ -762,19 +779,19 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
     for (int l=0;l<selectedJets->size();l++){
       if( abs((*selectedJets)[l]->flavor_) == 5){
         h2_BTaggingEff_Denom_b->Fill((*selectedJets)[l]->pt_, abs((*selectedJets)[l]->eta_));
-        if( (*selectedJets)[l]->btagM_ ) {
+        if( (*selectedJets)[l]->btagL_ ) {
           h2_BTaggingEff_Num_b->Fill((*selectedJets)[l]->pt_, abs((*selectedJets)[l]->eta_));	   
 	}
       }
       if( abs((*selectedJets)[l]->flavor_) == 4){
         h2_BTaggingEff_Denom_c->Fill((*selectedJets)[l]->pt_, abs((*selectedJets)[l]->eta_));
-        if( (*selectedJets)[l]->btagM_) {
+        if( (*selectedJets)[l]->btagL_) {
           h2_BTaggingEff_Num_c->Fill((*selectedJets)[l]->pt_, abs((*selectedJets)[l]->eta_));
         }
       }
       if( abs((*selectedJets)[l]->flavor_) != 4 && abs((*selectedJets)[l]->flavor_) != 5){
         h2_BTaggingEff_Denom_udsg->Fill((*selectedJets)[l]->pt_, abs((*selectedJets)[l]->eta_));
-        if( (*selectedJets)[l]->btagM_) {
+        if( (*selectedJets)[l]->btagL_) {
           h2_BTaggingEff_Num_udsg->Fill((*selectedJets)[l]->pt_, abs((*selectedJets)[l]->eta_));
 	  }
       }
@@ -782,7 +799,7 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
 
     //histograms for calculating the top tagging efficiencies
     int nLeptons = 0;
-    TLorentzVector Tlep1, Tlep2, b1, b2;
+    int nL = 0;
     if (data == "mc") {
       bool topEvent = false;
       for (int l = 0; l < nGenPart; ++l) {
@@ -792,16 +809,93 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
         }
       }
       if (topEvent) {
+	TLorentzVector Tlep1, Tlep2, b1, b2;    
+        std::vector<TLorentzVector> lheElectrons;
+         bool hasE=false; bool hasM=false; bool hasT=false;        
         for (int i = 0; i < nLHEPart; ++i) {
           const int id = LHEPart_pdgId[i];
           if (id == 5) b1.SetPtEtaPhiM(LHEPart_pt[i], LHEPart_eta[i], LHEPart_phi[i], 0.);
-          else if (id == -5)  b2.SetPtEtaPhiM(LHEPart_pt[i], LHEPart_eta[i], LHEPart_phi[i], 0.);    
-          else if (id == 11 || id == 13 || id == 15) Tlep2.SetPtEtaPhiM(LHEPart_pt[i], LHEPart_eta[i], LHEPart_phi[i], 0.);    
+          else if (id == -5) b2.SetPtEtaPhiM(LHEPart_pt[i], LHEPart_eta[i], LHEPart_phi[i], 0.);
+          else if (id == 11 || id == 13 || id == 15) Tlep2.SetPtEtaPhiM(LHEPart_pt[i], LHEPart_eta[i], LHEPart_phi[i], 0.);
           else if (id == -11 || id == -13 || id == -15) Tlep1.SetPtEtaPhiM(LHEPart_pt[i], LHEPart_eta[i], LHEPart_phi[i], 0.);
-          if (abs(id) == 11 || abs(id) == 13 || abs(id) == 15)
-            ++nLeptons;
+        
+//          if (abs(id) == 11 || abs(id) == 13 || abs(id) == 15) ++nLeptons;
+          if (abs(id) == 13) ++nL;
+	  if (abs(id) == 13) {
+		  if(LHEPart_pt[i]>30 && abs(LHEPart_eta[i])<2.5){
+		  ++nLeptons;
+		  }
+          }
+          if (abs(id) == 11) {
+            hasE = true;
+            TLorentzVector p4_e;
+            p4_e.SetPtEtaPhiM(LHEPart_pt[i], LHEPart_eta[i], LHEPart_phi[i], 0.000511);
+            lheElectrons.push_back(p4_e);
+          }
+          if (abs(id) == 13) hasM = true;
+          if (abs(id) == 15) hasT = true;
         }
-      }
+        
+        // --- Electron efficiency measurement (prompt dilepton events without taus) ---
+        if (nLeptons == 2 && !hasT) {
+          for (const auto& lhe_e : lheElectrons) {
+            const double absEta = std::fabs(lhe_e.Eta());
+            // Require fiducial ECAL acceptance (exclude barrel-endcap crack)
+            const bool inAcceptance = (absEta <= 2.5) && !(absEta > 1.4442 && absEta < 1.566);
+            if (!inAcceptance) continue;
+        
+            h_ele_den->Fill(lhe_e.Pt());
+        
+            bool isMatched = false;
+            for (size_t l = 0; l < selectedNonIsoLeptons->size(); ++l) {
+              const auto* recoLep = (*selectedNonIsoLeptons)[l];
+              // Check electron flavor (adjust if lep_ uses 0 for electron vs. PDG ID 11)
+              if (recoLep->lep_ != 1) continue;
+        
+              // Replace recoLep->p4_ with your struct's 4-vector or SetPtEtaPhiM(pt, eta, phi, 0.)
+              if (lhe_e.DeltaR(recoLep->p4_) < 0.2) {
+                isMatched = true;
+                break;
+              }
+            }
+            if (isMatched) {
+              h_ele_num->Fill(lhe_e.Pt());
+            }
+          }
+        }
+        
+//        // --- Your existing debug printout and LHE kinematic histograms ---
+//        if (Tlep1.Pt() > 0 && Tlep2.Pt() > 0 && hasE) cout << "E";
+//        if (Tlep1.Pt() > 0 && Tlep2.Pt() > 0 && hasM) cout << "Mu";
+//        if (Tlep1.Pt() > 0 && Tlep2.Pt() > 0 && hasT) cout << "Tau";
+//        if (Tlep1.Pt() > 0 && Tlep2.Pt() > 0) cout << endl;
+//        if (Tlep1.Pt() > 0 && Tlep2.Pt() > 0) {
+//          cout << Tlep1.Pt() << ":" << Tlep2.Pt()
+//               << ":::::"
+//               << Tlep1.Eta() << ":" << Tlep2.Eta()
+//               << "::::: dR = " << Tlep1.DeltaR(Tlep2)
+//               << "::::: Mll = " << (Tlep1 + Tlep2).M()
+//               << ":number of leptons= " << selectedNonIsoLeptons->size()
+//               << endl;
+//        }
+//        for (size_t l = 0; l < selectedNonIsoLeptons->size(); ++l) {
+//          if (Tlep1.Pt() > 0 && Tlep2.Pt() > 0) cout << (*selectedNonIsoLeptons)[l]->lep_ << ":";
+//        }
+//        if (Tlep1.Pt() > 0 && Tlep2.Pt() > 0) cout << endl;
+        
+        if (nLeptons == 2 && Tlep1.Pt() > Tlep2.Pt()) {
+          l1pt->Fill(Tlep1.Pt());
+          l2pt->Fill(Tlep2.Pt());
+          l1eta->Fill(Tlep1.Eta());
+          l2eta->Fill(Tlep2.Eta());
+        }
+        if (nLeptons == 2 && Tlep1.Pt() < Tlep2.Pt()) {
+          l1pt->Fill(Tlep2.Pt());
+          l2pt->Fill(Tlep1.Pt());
+          l1eta->Fill(Tlep2.Eta());
+          l2eta->Fill(Tlep1.Eta());
+        }       	
+      }   
    
       if(topEvent){
         float WP=0.85;
@@ -875,7 +969,10 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
 //        if(ifeve && trigger() && ifeveIso && nLeptons==2 && PFMET_pt>MetCut) cutFlow->Fill(17.5);
       }
     }
-
+    if(nL==2) cutFlowFinal->Fill(0.5);
+    if(nLeptons==2) cutFlowFinal->Fill(1.5);
+    if(nLeptons==2 && trigger()) cutFlowFinal->Fill(2.5);
+    if(nLeptons==2 && trigger() && selectedNonIsoLeptons->size()==2) cutFlowFinal->Fill(3.5);
 //pre selection    
     bool preSelection=true;
     if(!metFilterPass || !trigger() || selectedNonIsoLeptons->size() != 2 || vetoMap) preSelection=false;
@@ -883,7 +980,7 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
       objectSelectionEnd();
       continue;
     }
-
+  if(nLeptons==2) cutFlowFinal->Fill(4.5);
   //initial weight  
   if (data == "mc"){
     weight_lep  = weight_Lumi *
@@ -894,7 +991,7 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
             nominalWeights[getVecPos(sys,"muReco")] *
             nominalWeights[getVecPos(sys,"muId")] *
             nominalWeights[getVecPos(sys,"bcTagSfUnCorr")] *
-            nominalWeights[getVecPos(sys,"topTagSF")] *
+//            nominalWeights[getVecPos(sys,"topTagSF")] *
 	    weight_topPt;
 //            std::cout << "weight_Lumi=" << weight_Lumi
 //                  << " (sign=" << signnum_typical(LHEWeight_originalXWGTUP) << ")"
@@ -916,6 +1013,12 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
       MET_pt_corr, MET_phi_corr, reg, allCh, DyInZPass, evNom
   );
   if(passNom){
+    if(nLeptons==2 && allCh[0]>=0)cutFlowFinal->Fill(5.5);
+//    if(allCh[0]>=0) cout<<"passed"<<channels[allCh[0]]<<endl;
+    for(int j=0;j<regions.size();j++){
+	if(nLeptons==2 && reg[j]>=0 && allCh[0]>=0) cutFlowFinal->Fill(6.5);    
+	if(reg[j]>=0 && allCh[0]>=0) cutFlowFinal->Fill(7.5+j, weight_lep);
+    }	
     const lepton_candidate* lep0 = (*selectedNonIsoLeptons)[0];
     const lepton_candidate* lep1 = (*selectedNonIsoLeptons)[1];	  
     if (data == "mc"){ 
@@ -1268,6 +1371,13 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
   jetVetoMap_after->Write("",TObject::kOverwrite);
   cutFlow->Write("",TObject::kOverwrite);
   cutFlowFinal->Write("",TObject::kOverwrite);
+  l1pt->Write("",TObject::kOverwrite);
+  l2pt->Write("",TObject::kOverwrite);
+  l1eta->Write("",TObject::kOverwrite);
+  l2eta->Write("",TObject::kOverwrite);
+  h_ele_den->Write();
+  h_ele_num->Write();
+
   tagEff->Write("",TObject::kOverwrite);
   mass1->Write("",TObject::kOverwrite);
   mass2->Write("",TObject::kOverwrite);
@@ -1282,10 +1392,12 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
   ak8JetPtPu50->Write("",TObject::kOverwrite);
   ak8JetPtPu60->Write("",TObject::kOverwrite);
 //  genAnalysis.writeGENHists();
-  file_out.mkdir("topTagSF");
-  file_out.cd("topTagSF/");
-  topTagEffAnalysis_end();
-  file_out.cd("");
+  if(ifTopTagSF){
+    file_out.mkdir("topTagSF");
+    file_out.cd("topTagSF/");
+    topTagEffAnalysis_end();
+    file_out.cd("");
+  }  
   if(ifLeptonEff){
     file_out.mkdir("leptonEff");
     file_out.cd("leptonEff/");
@@ -1334,6 +1446,12 @@ cout<<"starting loop with  Virtual Memory: "<<getValue()/1048576.0<<" GB"<<endl;
   delete jetVetoMap_before;
   delete jetVetoMap_after;
   delete cutFlow;
+  delete h_ele_den;
+  delete h_ele_num;
+  delete l1pt;
+  delete l2pt;
+  delete l1eta;
+  delete l2eta;
   delete tagEff;
   delete mass1;
   delete mass2;

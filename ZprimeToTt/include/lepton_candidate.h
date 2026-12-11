@@ -13,7 +13,7 @@ using namespace std;
 class lepton_candidate {
   
 public:
-  lepton_candidate(float, float, float, int, int, int,int );
+  lepton_candidate(float pt_in, float eta_in, float phi_in, int charge_in, int ind_in, int lep_in , int pdgid, bool iso2d);
   virtual ~lepton_candidate();
   float pt_;
   float eta_;
@@ -22,6 +22,7 @@ public:
   int indice_;
   int lep_;
   int pdgid_;
+  bool iso2d_;
   TLorentzVector p4_;
 
 

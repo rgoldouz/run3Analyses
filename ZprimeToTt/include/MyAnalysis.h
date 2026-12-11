@@ -4464,7 +4464,7 @@ public :
    std::vector<TString> channels{"2l_eeInZ", "2l_mmInZ", "2l_eeOutZ", "2l_mmOutZ", "2l_em"};
    std::vector<TString> channelsFA{};
    std::vector<TString> channelsSys{"2l_eeInZ", "2l_mmInZ", "2l_eeOutZ", "2l_mmOutZ", "2l_em"};
-   std::vector<TString> regions{"All", "AllLepIso","2b0t","1b0t","0b0t","0b1t","1b1t","2b1t","2t"};
+   std::vector<TString> regions{"All", "AllLepIso","2b0j","1b0j","1j0t","1j1t","2j0t","2j1t","2j2t"};
    std::vector<TString> sys{"eleReco","eleId","eleIso","muReco","muId","triggerSF","pu","bcTagSfCorr","LTagSfCorr","bcTagSfUnCorr","LTagSfUnCorr","topTagSF", "JesAbsolute","JesAbsoluteYear","JesBBEC1","JesBBEC1Year","JesFlavorQCD","JesRelativeBal","JesRelativeSample","Jes","Jer","UnclustEn"};
    std::vector<TString> sysJec{"JesAbsolute","JesAbsoluteYear","JesBBEC1","JesBBEC1Year","JesFlavorQCD","JesRelativeBal","JesRelativeSample"};
    std::vector<TString> sysNotWeight{"JesAbsolute","JesAbsoluteYear","JesBBEC1","JesBBEC1Year","JesFlavorQCD","JesRelativeBal","JesRelativeSample","Jes","Jer","UnclustEn"};

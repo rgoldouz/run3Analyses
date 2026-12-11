@@ -87,16 +87,41 @@ void MyAnalysis::objectSelection(){
   for (int l=0;l<nElectron;l++){
     if (Electron_pt[l]<20) continue;	 
     if(abs(Electron_eta[l]) > 2.5 || (abs(Electron_eta[l])> 1.4442 && (abs(Electron_eta[l])< 1.566))) continue;
-    if(Electron_mvaNoIso_WP90[l] && Electron_miniPFRelIso_all[l] < 0.2 && Electron_pt_corr[l]>50) selectedIsoLeptons->push_back(new lepton_candidate(Electron_pt_corr[l],Electron_eta[l],Electron_phi[l],Electron_charge[l],l,1, Electron_pdgId[l]));
-    jetlepfail = false;
-    for (int k=0;k<nJet;k++){
-      if(abs(Jet_eta[k]) < 2.4 && Jet_pt[k]>15){
-        if(deltaR(Electron_eta[l],Electron_phi[l],Jet_eta[k],Jet_phi[k]) < 0.4 ) jetlepfail=true;
+//    if(Electron_mvaNoIso_WP90[l] && Electron_miniPFRelIso_all[l] < 0.2 && Electron_pt_corr[l]>30) selectedIsoLeptons->push_back(new lepton_candidate(Electron_pt_corr[l],Electron_eta[l],Electron_phi[l],Electron_charge[l],l,1, Electron_pdgId[l]));
+//    jetlepfail = false;
+//    for (int k=0;k<nJet;k++){
+//      if(abs(Jet_eta[k]) < 2.4 && Jet_pt[k]>15){
+//        if(deltaR(Electron_eta[l],Electron_phi[l],Jet_eta[k],Jet_phi[k]) < 0.4 ) jetlepfail=true;
+//      }
+//    }
+//    if(Electron_mvaNoIso_WP90[l] && Electron_pt_corr[l]>50 && (Electron_jetPtRelv2[l] > 15 || !jetlepfail)) selectedOldIsoLeptons->push_back(new lepton_candidate(Electron_pt_corr[l],Electron_eta[l],Electron_phi[l],Electron_charge[l],l,1, Electron_pdgId[l]));
+    bool pass2dIso = false;
+    bool jetlepfail = false;
+
+    TLorentzVector p4_lep;
+    p4_lep.SetPtEtaPhiM(Electron_pt_corr[l], Electron_eta[l], Electron_phi[l], Electron_mass[l]);
+
+    for (int k = 0; k < nJet; ++k) {
+      if (std::fabs(Jet_eta[k]) >= 2.4 || !passAK4PuppiJetID(Jet_neHEF[k],Jet_neEmEF[k],Jet_nConstituents[k],Jet_chHEF[k],Jet_chMultiplicity[k],Jet_muEF[k],Jet_chEmEF[k])) continue;
+
+      TLorentzVector p4_jet;
+      p4_jet.SetPtEtaPhiM(Jet_pt_corr[k], Jet_eta[k], Jet_phi[k], Jet_mass[k]);
+
+      if (p4_lep.DeltaR(p4_jet) < 0.4) {
+        // Subtract the lepton itself so an isolated lepton's own PF jet is ignored
+        if (p4_jet.E() <= p4_lep.E()) continue;
+        p4_jet -= p4_lep;
+        if (p4_jet.Pt() > 15.0) {
+          jetlepfail = true;
+        }
       }
     }
-    if(Electron_mvaNoIso_WP90[l] && Electron_pt_corr[l]>50 && (Electron_jetPtRelv2[l] > 15 || !jetlepfail)) selectedOldIsoLeptons->push_back(new lepton_candidate(Electron_pt_corr[l],Electron_eta[l],Electron_phi[l],Electron_charge[l],l,1, Electron_pdgId[l]));
-    if(Electron_mvaNoIso_WP90[l] && Electron_pt_corr[l]>50) {
-      selectedNonIsoLeptons->push_back(new lepton_candidate(Electron_pt_corr[l],Electron_eta[l],Electron_phi[l],Electron_charge[l],l,1, Electron_pdgId[l]));
+
+    if (Electron_jetPtRelv2[l] > 15.0 || !jetlepfail) {
+      pass2dIso = true;
+    }
+    if(Electron_mvaNoIso_WP90[l] && Electron_pt_corr[l]>30) {
+      selectedNonIsoLeptons->push_back(new lepton_candidate(Electron_pt_corr[l],Electron_eta[l],Electron_phi[l],Electron_charge[l],l,1, Electron_pdgId[l],pass2dIso));
       if(Electron_pt_corr[l]<75){
         nominalWeights[getVecPos(sys,"eleReco")] = nominalWeights[getVecPos(sys,"eleReco")] * csetEleIdReco->evaluate({yearPrompt, "sf", "Reco20to75", Electron_eta[l],Electron_pt_corr[l]});
         sysUpWeights[getVecPos(sys,"eleReco")] = sysUpWeights[getVecPos(sys,"eleReco")] * csetEleIdReco->evaluate({yearPrompt, "sfup", "Reco20to75", Electron_eta[l],Electron_pt_corr[l]});	
@@ -116,25 +141,51 @@ void MyAnalysis::objectSelection(){
 //////////////////////////////////Muon////////////////////////////////////////////////////////////////////////////  
   // Muon selection
   for (int l=0;l<nMuon;l++){
-    if(Muon_pt[l] > 50 && Muon_highPtId[l]>0 && abs(Muon_eta[l])<2.4 && Muon_tkIsoId[l]>=1) selectedIsoLeptons->push_back(new lepton_candidate(Muon_pt[l],Muon_eta[l],Muon_phi[l],Muon_charge[l],l,10, Muon_pdgId[l]));
-    jetlepfail = false;
-    for (int k=0;k<nJet;k++){
-      if(abs(Jet_eta[k]) < 2.4 && Jet_pt[k]>15){
-        if(deltaR(Muon_eta[l],Muon_phi[l],Jet_eta[k],Jet_phi[k]) < 0.4 ) jetlepfail=true;
+//    if(Muon_pt[l] > 50 && Muon_highPtId[l]>0 && abs(Muon_eta[l])<2.4 && Muon_tkIsoId[l]>=1) selectedIsoLeptons->push_back(new lepton_candidate(Muon_pt[l],Muon_eta[l],Muon_phi[l],Muon_charge[l],l,10, Muon_pdgId[l]));
+    bool pass2dIso = false;
+    bool jetlepfail = false;
+    
+    TLorentzVector p4_lep;
+    p4_lep.SetPtEtaPhiM(Muon_pt[l], Muon_eta[l], Muon_phi[l], Muon_mass[l]);
+    
+    for (int k = 0; k < nJet; ++k) {
+      if (std::fabs(Jet_eta[k]) >= 2.4 || !passAK4PuppiJetID(Jet_neHEF[k],Jet_neEmEF[k],Jet_nConstituents[k],Jet_chHEF[k],Jet_chMultiplicity[k],Jet_muEF[k],Jet_chEmEF[k])) continue;
+    
+      TLorentzVector p4_jet;
+      p4_jet.SetPtEtaPhiM(Jet_pt_corr[k], Jet_eta[k], Jet_phi[k], Jet_mass[k]);
+    
+      if (p4_lep.DeltaR(p4_jet) < 0.4) {
+        // Subtract the lepton itself so an isolated lepton's own PF jet is ignored
+        if (p4_jet.E() <= p4_lep.E()) continue;
+        p4_jet -= p4_lep;
+        if (p4_jet.Pt() > 15.0) {
+          jetlepfail = true;
+        }
       }
     }
-    if(Muon_pt[l] > 50 && Muon_highPtId[l]>0 && abs(Muon_eta[l])<2.4 && (Muon_jetPtRelv2[l] > 15 || !jetlepfail)) selectedOldIsoLeptons->push_back(new lepton_candidate(Muon_pt[l],Muon_eta[l],Muon_phi[l],Muon_charge[l],l,10, Muon_pdgId[l]));
+    
+    if (Muon_jetPtRelv2[l] > 15.0 || !jetlepfail) {
+      pass2dIso = true;
+    }
+
+//    if(Muon_pt[l] > 50 && Muon_highPtId[l]>0 && abs(Muon_eta[l])<2.4 && (Muon_jetPtRelv2[l] > 15 || !jetlepfail)) selectedOldIsoLeptons->push_back(new lepton_candidate(Muon_pt[l],Muon_eta[l],Muon_phi[l],Muon_charge[l],l,10, Muon_pdgId[l]));
 
     // scale factors are only provided for pts>50 GeV
-    if(Muon_pt[l] > 50 && Muon_highPtId[l]>0 && abs(Muon_eta[l])<2.4 && abs(Muon_dxy[l])<0.005 && abs(Muon_dz[l])<0.01) {
-      selectedNonIsoLeptons->push_back(new lepton_candidate(Muon_pt[l],Muon_eta[l],Muon_phi[l],Muon_charge[l],l,10, Muon_pdgId[l]));
+    if(Muon_pt[l] > 50 && Muon_highPtId[l]>0 && abs(Muon_eta[l])<2.4 && abs(Muon_dxy[l])<0.05 && abs(Muon_dz[l])<0.1) {
+      selectedNonIsoLeptons->push_back(new lepton_candidate(Muon_pt[l],Muon_eta[l],Muon_phi[l],Muon_charge[l],l,10, Muon_pdgId[l],pass2dIso));
       nominalWeights[getVecPos(sys,"muReco")] = nominalWeights[getVecPos(sys,"muReco")] * csetMuReco->evaluate({abs(Muon_eta[l]),  Muon_pt[l] * cosh(Muon_eta[l]), "nominal"});
       sysUpWeights[getVecPos(sys,"muReco")] = sysUpWeights[getVecPos(sys,"muReco")] * csetMuReco->evaluate({abs(Muon_eta[l]),  Muon_pt[l] * cosh(Muon_eta[l]), "systup"}); 
       sysDownWeights[getVecPos(sys,"muReco")] = sysDownWeights[getVecPos(sys,"muReco")] * csetMuReco->evaluate({abs(Muon_eta[l]), Muon_pt[l] * cosh(Muon_eta[l]), "systdown"});
-      nominalWeights[getVecPos(sys,"muId")] = nominalWeights[getVecPos(sys,"muId")] * csetMuId->evaluate({abs(Muon_eta[l]),  Muon_pt[l], "nominal"}) * scale_factor1D(Sf_muDxydz_H,Muon_eta[l],"central");
-      sysUpWeights[getVecPos(sys,"muId")] = sysUpWeights[getVecPos(sys,"muId")] * csetMuId->evaluate({abs(Muon_eta[l]),  Muon_pt[l], "systup"}) * scale_factor1D(Sf_muDxydz_H,Muon_eta[l],"central");
-      sysDownWeights[getVecPos(sys,"muId")] = sysDownWeights[getVecPos(sys,"muId")] * csetMuId->evaluate({abs(Muon_eta[l]),  Muon_pt[l], "systdown"}) * scale_factor1D(Sf_muDxydz_H,Muon_eta[l],"central");      
+      nominalWeights[getVecPos(sys,"muId")] = nominalWeights[getVecPos(sys,"muId")] * csetMuId->evaluate({abs(Muon_eta[l]),  Muon_pt[l], "nominal"});// * scale_factor1D(Sf_muDxydz_H,Muon_eta[l],"central");
+      sysUpWeights[getVecPos(sys,"muId")] = sysUpWeights[getVecPos(sys,"muId")] * csetMuId->evaluate({abs(Muon_eta[l]),  Muon_pt[l], "systup"});// * scale_factor1D(Sf_muDxydz_H,Muon_eta[l],"central");
+      sysDownWeights[getVecPos(sys,"muId")] = sysDownWeights[getVecPos(sys,"muId")] * csetMuId->evaluate({abs(Muon_eta[l]),  Muon_pt[l], "systdown"});// * scale_factor1D(Sf_muDxydz_H,Muon_eta[l],"central");      
     }
+    if(Muon_pt[l] > 30 && Muon_pt[l] < 50 && abs(Muon_eta[l])<2.4 && Muon_tightId[l] && Muon_pfIsoId[l]>=2){
+      selectedNonIsoLeptons->push_back(new lepton_candidate(Muon_pt[l],Muon_eta[l],Muon_phi[l],Muon_charge[l],l,10, Muon_pdgId[l],pass2dIso));
+      nominalWeights[getVecPos(sys,"muId")] = nominalWeights[getVecPos(sys,"muId")] * csetMuIdExtra->evaluate({Muon_eta[l],  Muon_pt[l], "nominal"}) * csetMuIsoExtra->evaluate({Muon_eta[l],  Muon_pt[l], "nominal"});
+      sysUpWeights[getVecPos(sys,"muId")] = sysUpWeights[getVecPos(sys,"muId")] * csetMuIdExtra->evaluate({Muon_eta[l],  Muon_pt[l], "systup"}) * csetMuIsoExtra->evaluate({Muon_eta[l],  Muon_pt[l], "systup"});
+      sysDownWeights[getVecPos(sys,"muId")] = sysDownWeights[getVecPos(sys,"muId")] * csetMuIdExtra->evaluate({Muon_eta[l],  Muon_pt[l], "systdown"}) * csetMuIsoExtra->evaluate({Muon_eta[l],  Muon_pt[l], "systdown"});
+    }  
   }
     sort(selectedIsoLeptons->begin(), selectedIsoLeptons->end(), ComparePtLep);
     sort(selectedOldIsoLeptons->begin(), selectedOldIsoLeptons->end(), ComparePtLep);
@@ -232,6 +283,96 @@ void MyAnalysis::objectSelection(){
       sort((*JEC08sysDown)[n].begin(), (*JEC08sysDown)[n].end(), ComparePtJet);
     }
 
+// Helper lambda to assign b-tag/lepton info and optionally evaluate the top-tag BDT
+  auto assignLepAndBDT = [&](std::vector<jet_candidate*>& jets, bool evalBDT) {
+    std::vector<Float_t> probs;
+    for (size_t l = 0; l < jets.size(); ++l) {
+      auto* jet = jets[l];
+
+      // 1. Assign top b-quark match
+      if (jethasTopB(jet->eta_, jet->phi_)) {
+        jet->bIndex_ = jet->indice_;
+        jet->selectedBIndex_ = l;
+      }
+
+      // 2. Assign lepton flavor and index
+      for (size_t i = 0; i < selectedNonIsoLeptons->size(); ++i) {
+        if (deltaR(jet->eta_, jet->phi_, (*selectedNonIsoLeptons)[i]->eta_, (*selectedNonIsoLeptons)[i]->phi_) < 0.8) {
+          jet->lepFlavor_ = (*selectedNonIsoLeptons)[i]->lep_;
+          jet->lepIndex_ = (*selectedNonIsoLeptons)[i]->indice_;
+          jet->selectedLepIndex_ = i;
+          break;
+        }
+      }
+
+      if (!evalBDT) continue;
+
+      // 3. Calculate BDT output per jet (default is zero)
+      jet->topTagBDT_ = 0;
+      if (jet->lepIndex_ < 0) continue;
+
+      globalParT3_QCD_ = FatJet_globalParT3_QCD[jet->indice_];
+      int sjIdx1 = FatJet_subJetIdx1[jet->indice_];
+      int sjIdx2 = FatJet_subJetIdx2[jet->indice_];
+      float sjBtag1 = (sjIdx1 >= 0) ? SubJet_btagUParTAK4B[sjIdx1] : -1.f;
+      float sjBtag2 = (sjIdx2 >= 0) ? SubJet_btagUParTAK4B[sjIdx2] : -1.f;
+      jetSubJet_btagUParTAK4B_ = std::max(sjBtag1, sjBtag2);
+      if (jet->lepFlavor_ == 1) {
+        lepPtOjetPt_ = Electron_pt[jet->lepIndex_] / jet->pt_;
+        lepIso_ = Electron_miniPFRelIso_all[jet->lepIndex_];
+        globalParT3_TopbWlv_ = FatJet_globalParT3_TopbWev[jet->indice_];
+        MVA_lepPtOjetPt = lepPtOjetPt_;
+        MVA_globalParT3_TopbWlv = globalParT3_TopbWlv_;
+        MVA_globalParT3_QCD = globalParT3_QCD_;
+        MVA_lepIso = lepIso_;
+        MVA_jetSubJet_btagUParTAK4B = jetSubJet_btagUParTAK4B_;
+        probs = readerMVAtopTagEle->EvaluateMulticlass("BDT::BDT");
+        jet->topTagBDT_ = probs[0];
+      } else if (jet->lepFlavor_ == 10) {
+        lepPtOjetPt_ = Muon_pt[jet->lepIndex_] / jet->pt_;
+        lepIso_ = Muon_miniPFRelIso_all[jet->lepIndex_];
+        globalParT3_TopbWlv_ = FatJet_globalParT3_TopbWmv[jet->indice_];
+        MVA_lepPtOjetPt = lepPtOjetPt_;
+        MVA_globalParT3_TopbWlv = globalParT3_TopbWlv_;
+        MVA_globalParT3_QCD = globalParT3_QCD_;
+        MVA_lepIso = lepIso_;
+        MVA_jetSubJet_btagUParTAK4B = jetSubJet_btagUParTAK4B_;
+        probs = readerMVAtopTagMu->EvaluateMulticlass("BDT::BDT");
+        jet->topTagBDT_ = probs[0];
+      }
+    }
+  };
+
+  // Run on nominal and All collections
+  assignLepAndBDT(*selectedJets08, true);
+  assignLepAndBDT(*selectedJets08All, false);
+
+  // Run on all AK8 systematic collections (MC only)
+  if (data == "mc") {
+    assignLepAndBDT(*JER08sysUp, true);
+    assignLepAndBDT(*JER08sysDown, true);
+    assignLepAndBDT(*JESTotal08sysUp, true);
+    assignLepAndBDT(*JESTotal08sysDown, true);
+    for (int n = 0; n < nsrc; ++n) {
+      assignLepAndBDT((*JEC08sysUp)[n], true);
+      assignLepAndBDT((*JEC08sysDown)[n], true);
+    }
+  }
+
+  // Top-tag SF (nominal)
+  for (size_t l = 0; l < selectedJets08->size(); ++l) {
+    if (data == "data") continue;
+    bool top = false;
+    auto* jet = (*selectedJets08)[l];
+    if (jet->lepFlavor_ == 1) top = isFromTop(Electron_genPartIdx[jet->lepIndex_]);
+    if (jet->lepFlavor_ == 10) top = isFromTop(Muon_genPartIdx[jet->lepIndex_]);
+    if (jet->lepFlavor_ == 1 && jet->istop(jet->topTagBDT_, year) && top)
+      nominalWeights[getVecPos(sys, "topTagSF")] *= scale_factor1D(Sf_topTagEff_ele_H, jet->pt_, "central");
+    if (jet->lepFlavor_ == 10 && jet->istop(jet->topTagBDT_, year) && top)
+      nominalWeights[getVecPos(sys, "topTagSF")] *= scale_factor1D(Sf_topTagEff_mu_H, jet->pt_, "central");
+  }
+  
+
 //////////////////////////////////Ak4 jets////////////////////////////////////////////////////////////////////////////
 //jets
     selectedJets = new std::vector<jet_candidate*>();
@@ -245,14 +386,16 @@ void MyAnalysis::objectSelection(){
       if(abs(Jet_eta[l]) >= 2.4) continue;
       if(!passAK4PuppiJetID(Jet_neHEF[l],Jet_neEmEF[l],Jet_nConstituents[l],Jet_chHEF[l],Jet_chMultiplicity[l],Jet_muEF[l],Jet_chEmEF[l])) continue;      
       if (jetVetoMaps_H->GetBinContent(jetVetoMaps_H->GetXaxis()->FindBin(Jet_eta[l]),jetVetoMaps_H->GetYaxis()->FindBin(Jet_phi[l]))>0) continue;
-      jetlepfail = false;
-      for (int i=0;i<selectedNonIsoLeptons->size();i++){
-        if(deltaR((*selectedNonIsoLeptons)[i]->eta_,(*selectedNonIsoLeptons)[i]->phi_,Jet_eta[l],Jet_phi[l]) < 0.8 ) jetlepfail=true;
-      }
-      if(jetlepfail) continue;
+//      jetlepfail = false;
+//      for (int i=0;i<selectedNonIsoLeptons->size();i++){
+//        if(deltaR((*selectedNonIsoLeptons)[i]->eta_,(*selectedNonIsoLeptons)[i]->phi_,Jet_eta[l],Jet_phi[l]) < 0.4 ) jetlepfail=true;
+//      }
+//      if(jetlepfail) continue;
       jetlepfail = false;
       for (int i=0;i<selectedJets08->size();i++){
-        if(deltaR((*selectedJets08)[i]->eta_,(*selectedJets08)[i]->phi_,Jet_eta[l],Jet_phi[l]) < 0.8 ) jetlepfail=true;
+	if((*selectedJets08)[i]->istop((*selectedJets08)[i]->topTagBDT_, year)){      
+          if(deltaR((*selectedJets08)[i]->eta_,(*selectedJets08)[i]->phi_,Jet_eta[l],Jet_phi[l]) < 0.8 ) jetlepfail=true;
+	}  
       }
       if(jetlepfail) continue;
 
@@ -463,102 +606,12 @@ void MyAnalysis::objectSelection(){
     }
   }
 ////PU reweighting
-    if(data == "mc" && year == "2024"){
-      nominalWeights[getVecPos(sys,"pu")] = csetPu->evaluate({Pileup_nTrueInt, "nominal"});
-      sysUpWeights[getVecPos(sys,"pu")] = csetPu->evaluate({Pileup_nTrueInt, "up"});
-      sysDownWeights[getVecPos(sys,"pu")] = csetPu->evaluate({Pileup_nTrueInt, "down"});
-    }	     
+  if(data == "mc" && year == "2024"){
+    nominalWeights[getVecPos(sys,"pu")] = csetPu->evaluate({Pileup_nTrueInt, "nominal"});
+    sysUpWeights[getVecPos(sys,"pu")] = csetPu->evaluate({Pileup_nTrueInt, "up"});
+    sysDownWeights[getVecPos(sys,"pu")] = csetPu->evaluate({Pileup_nTrueInt, "down"});
+  }	     
     
-// Helper lambda to assign b-tag/lepton info and optionally evaluate the top-tag BDT
-  auto assignLepAndBDT = [&](std::vector<jet_candidate*>& jets, bool evalBDT) {
-    std::vector<Float_t> probs;
-    for (size_t l = 0; l < jets.size(); ++l) {
-      auto* jet = jets[l];
-
-      // 1. Assign top b-quark match
-      if (jethasTopB(jet->eta_, jet->phi_)) {
-        jet->bIndex_ = jet->indice_;
-        jet->selectedBIndex_ = l;
-      }
-
-      // 2. Assign lepton flavor and index
-      for (size_t i = 0; i < selectedNonIsoLeptons->size(); ++i) {
-        if (deltaR(jet->eta_, jet->phi_, (*selectedNonIsoLeptons)[i]->eta_, (*selectedNonIsoLeptons)[i]->phi_) < 0.8) {
-          jet->lepFlavor_ = (*selectedNonIsoLeptons)[i]->lep_;
-          jet->lepIndex_ = (*selectedNonIsoLeptons)[i]->indice_;
-          jet->selectedLepIndex_ = i;
-          break;
-        }
-      }
-
-      if (!evalBDT) continue;
-
-      // 3. Calculate BDT output per jet (default is zero)
-      jet->topTagBDT_ = 0;
-      if (jet->lepIndex_ < 0) continue;
-
-      globalParT3_QCD_ = FatJet_globalParT3_QCD[jet->indice_];
-      int sjIdx1 = FatJet_subJetIdx1[jet->indice_];
-      int sjIdx2 = FatJet_subJetIdx2[jet->indice_];
-      float sjBtag1 = (sjIdx1 >= 0) ? SubJet_btagUParTAK4B[sjIdx1] : -1.f;
-      float sjBtag2 = (sjIdx2 >= 0) ? SubJet_btagUParTAK4B[sjIdx2] : -1.f;
-      jetSubJet_btagUParTAK4B_ = std::max(sjBtag1, sjBtag2);
-      if (jet->lepFlavor_ == 1) {
-        lepPtOjetPt_ = Electron_pt[jet->lepIndex_] / jet->pt_;
-        lepIso_ = Electron_miniPFRelIso_all[jet->lepIndex_];
-        globalParT3_TopbWlv_ = FatJet_globalParT3_TopbWev[jet->indice_];
-        MVA_lepPtOjetPt = lepPtOjetPt_;
-        MVA_globalParT3_TopbWlv = globalParT3_TopbWlv_;
-        MVA_globalParT3_QCD = globalParT3_QCD_;
-        MVA_lepIso = lepIso_;
-        MVA_jetSubJet_btagUParTAK4B = jetSubJet_btagUParTAK4B_;
-        probs = readerMVAtopTagEle->EvaluateMulticlass("BDT::BDT");
-        jet->topTagBDT_ = probs[0];
-      } else if (jet->lepFlavor_ == 10) {
-        lepPtOjetPt_ = Muon_pt[jet->lepIndex_] / jet->pt_;
-        lepIso_ = Muon_miniPFRelIso_all[jet->lepIndex_];
-        globalParT3_TopbWlv_ = FatJet_globalParT3_TopbWmv[jet->indice_];
-        MVA_lepPtOjetPt = lepPtOjetPt_;
-        MVA_globalParT3_TopbWlv = globalParT3_TopbWlv_;
-        MVA_globalParT3_QCD = globalParT3_QCD_;
-        MVA_lepIso = lepIso_;
-        MVA_jetSubJet_btagUParTAK4B = jetSubJet_btagUParTAK4B_;
-        probs = readerMVAtopTagMu->EvaluateMulticlass("BDT::BDT");
-        jet->topTagBDT_ = probs[0];
-      }
-    }
-  };
-
-  // Run on nominal and All collections
-  assignLepAndBDT(*selectedJets08, true);
-  assignLepAndBDT(*selectedJets08All, false);
-
-  // Run on all AK8 systematic collections (MC only)
-  if (data == "mc") {
-    assignLepAndBDT(*JER08sysUp, true);
-    assignLepAndBDT(*JER08sysDown, true);
-    assignLepAndBDT(*JESTotal08sysUp, true);
-    assignLepAndBDT(*JESTotal08sysDown, true);
-    for (int n = 0; n < nsrc; ++n) {
-      assignLepAndBDT((*JEC08sysUp)[n], true);
-      assignLepAndBDT((*JEC08sysDown)[n], true);
-    }
-  }
-
-  // Top-tag SF (nominal)
-  for (size_t l = 0; l < selectedJets08->size(); ++l) {
-    if (data == "data") continue;
-    bool top = false;
-    auto* jet = (*selectedJets08)[l];
-    if (jet->lepFlavor_ == 1) top = isFromTop(Electron_genPartIdx[jet->lepIndex_]);
-    if (jet->lepFlavor_ == 10) top = isFromTop(Muon_genPartIdx[jet->lepIndex_]);
-    if (jet->lepFlavor_ == 1 && jet->istop(jet->topTagBDT_, year) && top)
-      nominalWeights[getVecPos(sys, "topTagSF")] *= scale_factor1D(Sf_topTagEff_ele_H, jet->pt_, "central");
-    if (jet->lepFlavor_ == 10 && jet->istop(jet->topTagBDT_, year) && top)
-      nominalWeights[getVecPos(sys, "topTagSF")] *= scale_factor1D(Sf_topTagEff_mu_H, jet->pt_, "central");
-  }
-
-
 }
 
 void MyAnalysis::objectSelectionEnd() {

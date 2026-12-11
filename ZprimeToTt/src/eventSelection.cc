@@ -182,7 +182,7 @@ bool MyAnalysis::classifyEvent(
   ev.sumCharge  = lep0->charge_ + lep1->charge_;
   ev.sumFlavour = lep0->lep_    + lep1->lep_;
 
-  if (ev.llDr < 0.8 || ev.llM < 20.0 || lep0->pt_ < 55.0) {
+  if (ev.llDr < 0.8 || ev.llM < 20.0) {
     return false;
   }
 
@@ -190,6 +190,7 @@ bool MyAnalysis::classifyEvent(
   const bool ee = (ev.sumFlavour == 2);
   const bool em = (ev.sumFlavour == 11);
   const bool mm = (ev.sumFlavour == 20);
+
   const bool inZWindow = (76.0 < ev.llM && ev.llM < 106.0);
   dyInZPass = (ee && inZWindow) || (mm && inZWindow) || em;
 
@@ -206,7 +207,7 @@ bool MyAnalysis::classifyEvent(
   // 3. Count b-tagged AK4 jets
   int nbjet = 0;
   for (const auto* jet : jets04) {
-    if (jet->btagM_) {
+    if (jet->btagL_) {
       ++nbjet;
     }
   }
@@ -240,15 +241,15 @@ bool MyAnalysis::classifyEvent(
   ev.tTagIndex  = tTagIndex;
 
   // 5. Check lepton isolation (must not overlap with a top-tagged AK8 jet)
-  auto isIsolated = [&](const lepton_candidate* lep, bool overlapsTopJet) -> bool {
-    if (overlapsTopJet) return false;
-    if (lep->lep_ == 1)  return Electron_miniPFRelIso_all[lep->indice_] < 0.2;
-    if (lep->lep_ == 10) return Muon_tkIsoId[lep->indice_] >= 1;
-    return false;
-  };
+//  auto isIsolated = [&](const lepton_candidate* lep, bool overlapsTopJet) -> bool {
+//    if (overlapsTopJet) return false;
+//    if (lep->lep_ == 1)  return Electron_miniPFRelIso_all[lep->indice_] < 0.2;
+//    if (lep->lep_ == 10) return Muon_miniPFRelIso_all[lep->indice_] < 0.2;
+//    return false;
+//  };
 
-  const bool lep0Iso = isIsolated(lep0, lep0IntJet);
-  const bool lep1Iso = isIsolated(lep1, lep1IntJet);
+  const bool lep0Iso = lep0->iso2d_;
+  const bool lep1Iso = lep1->iso2d_;
 
   // 6. Activate matching regions
   auto setRegion = [&](const std::string& name) {
@@ -259,23 +260,23 @@ bool MyAnalysis::classifyEvent(
   };
 
   setRegion("All");
-  if (lep0Iso && lep1Iso) {
+  if (jets08.size() == 0 && lep0Iso && lep1Iso) {
     setRegion("AllLepIso");
     if (ntjet == 0) {
-      if (nbjet == 0) setRegion("0b0t");
-      else if (nbjet == 1) setRegion("1b0t");
-      else if (nbjet == 2) setRegion("2b0t");
+      if (nbjet == 1) setRegion("1b0j");
+      else if (nbjet == 2) setRegion("2b0j");
     }
   }
 
-  if (ntjet == 1 && (lep0Iso || lep1Iso)) {
-    if (nbjet == 0) setRegion("0b1t");
-    else if (nbjet == 1) setRegion("1b1t");
-    else if (nbjet == 2) setRegion("2b1t");
+  if (jets08.size() == 1 && (lep0Iso || lep1Iso)) {
+    if (ntjet == 0 && nbjet == 1) setRegion("1j0t");
+    else if (ntjet == 1) setRegion("1j1t");
   }
 
-  if (ntjet == 2) {
-    setRegion("2t");
+  if (jets08.size() >= 2) {
+    if (ntjet == 0 && nbjet == 2) setRegion("2j0t");
+    else if (ntjet == 1 && nbjet == 1) setRegion("2j1t");
+    else if (ntjet == 2) setRegion("2j2t");
   }
 
   // 7. Populate remaining EventVars observables (MET, ttbar reco, leading clean jet, top-tag jet)
@@ -319,9 +320,9 @@ bool MyAnalysis::classifyEvent(
   int regCat = -1;
   if (ntjet == 2) {
       regCat = 2;
-  } else if (ntjet == 1 && (lep0Iso || lep1Iso) && nbjet >= 1) {
+  } else if (ntjet == 1 && (lep0Iso || lep1Iso)) {
       regCat = 1;
-  } else if (ntjet == 0 && (lep0Iso && lep1Iso) && nbjet >= 2) {
+  } else if (ntjet == 0 && (lep0Iso && lep1Iso)) {
       regCat = 0;
   }
   ttMassReg_category = regCat;

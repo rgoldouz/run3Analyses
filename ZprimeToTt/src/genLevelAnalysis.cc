@@ -112,9 +112,9 @@ void genLevelAnalysis::fillGENHists(float weight, std::vector<string> wc_names){
     if((abs(eI->GenPart_pdgId[l])==11 || abs(eI->GenPart_pdgId[l])==13 || abs(eI->GenPart_pdgId[l])==15) &&  (eI->GenPart_statusFlags[l] & (1<<13)) == (1<<13)){
       if(eI->GenPart_pt[l]>10 && abs(eI->GenPart_eta[l])<2.5) {
         int x=eI->GenPart_pdgId[l];
-        if(abs(x) ==11) selectedLeptons->push_back(new lepton_candidate(eI->GenPart_pt[l],eI->GenPart_eta[l],eI->GenPart_phi[l],eI->GenPart_pdgId[l],l,1, eI->GenPart_pdgId[l]));
-        if(abs(x) ==13) selectedLeptons->push_back(new lepton_candidate(eI->GenPart_pt[l],eI->GenPart_eta[l],eI->GenPart_phi[l],eI->GenPart_pdgId[l],l,10, eI->GenPart_pdgId[l]));
-        if(abs(x) ==15) selectedLeptons->push_back(new lepton_candidate(eI->GenPart_pt[l],eI->GenPart_eta[l],eI->GenPart_phi[l],eI->GenPart_pdgId[l],l,100, eI->GenPart_pdgId[l]));
+        if(abs(x) ==11) selectedLeptons->push_back(new lepton_candidate(eI->GenPart_pt[l],eI->GenPart_eta[l],eI->GenPart_phi[l],eI->GenPart_pdgId[l],l,1, eI->GenPart_pdgId[l],0));
+        if(abs(x) ==13) selectedLeptons->push_back(new lepton_candidate(eI->GenPart_pt[l],eI->GenPart_eta[l],eI->GenPart_phi[l],eI->GenPart_pdgId[l],l,10, eI->GenPart_pdgId[l],0));
+        if(abs(x) ==15) selectedLeptons->push_back(new lepton_candidate(eI->GenPart_pt[l],eI->GenPart_eta[l],eI->GenPart_phi[l],eI->GenPart_pdgId[l],l,100, eI->GenPart_pdgId[l],0));
       }
     }
   }
