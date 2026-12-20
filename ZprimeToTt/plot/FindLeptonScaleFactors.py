@@ -38,8 +38,8 @@ def eff(h,wp,name):
 
 SFhists=[]
 nameyear='2024'
-leptonEffType=["mu_dxydz","mu_trigger","mu_iso","ele_triggerSeeded","ele_triggerUnseeded","ele_iso"]
-leptonEffName={"mu_dxydz":'Muon dxy+dz eff.', "mu_trigger":'Muon trigger eff.', "mu_iso":'Muon isolation eff.', "ele_triggerSeeded":'Electron trigger eff. (L1 seeded)',"ele_triggerUnseeded":'Electron trigger eff. (L1 unseeded)',"ele_iso":'Electron isolation eff.'}
+leptonEffType=["mu_dxydz","mu_trigger","mu_iso","ele_triggerSeeded","ele_triggerUnseeded","ele_triggerSingle","ele_iso"]
+leptonEffName={"mu_dxydz":'Muon dxy+dz eff.', "mu_trigger":'Muon trigger eff.', "mu_iso":'Muon isolation eff.', "ele_triggerSeeded":'Electron trigger eff. (L1 seeded)',"ele_triggerUnseeded":'Electron trigger eff. (L1 unseeded)',"ele_triggerSingle":'Electron trigger eff. (single ele)',"ele_iso":'Electron isolation eff.'}
 leptonEffvars = ["leptonEffPt","leptonEffEta"]
 fileData = ROOT.TFile.Open(HistAddress + nameyear + '_data.root')
 fileMC = ROOT.TFile.Open(HistAddress + nameyear + '_DY.root')
@@ -68,7 +68,8 @@ for eff in leptonEffType:
         h2_data_num, h2_data_den,
         h2_mc_num, h2_mc_den
     )
-    
+    h2_sf.SetName(f"{nameyear}_{eff}_sf_2d")
+    SFhists.append(h2_sf)
     # 2. Draw 2D efficiency and SF maps side-by-side
     c = draw2DEfficiencyMaps(
         h2_eff_data, h2_eff_mc, h2_sf,

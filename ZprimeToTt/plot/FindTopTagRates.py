@@ -35,6 +35,46 @@ def eff(h,wp,name):
     print(f"Bin center: {h.GetBinCenter(bin_num)}")
     print(f"Tail integral: {cumulative}")
 
+import ROOT
+
+ROOT.gStyle.SetOptStat(0)
+
+SFhists=[]
+
+nameyear = '2024'
+MCEFF = ['h1_EletopTaggingEff', 'h1_MutopTaggingEff']
+titles = {
+    'h1_EletopTaggingEff': 'Electron Top-Tagging MC Efficiency (2024)',
+    'h1_MutopTaggingEff': 'Muon Top-Tagging MC Efficiency (2024)',
+}
+
+fileMC = ROOT.TFile.Open(f"{HistAddress}{nameyear}_ttbar2l.root")
+
+for eff in MCEFF:
+    h1_mc_num = fileMC.Get(f"{eff}_Num")
+    h1_mc_den = fileMC.Get(f"{eff}_Den")
+    myeff = h1_mc_num.Clone()
+    myeff.Divide(h1_mc_den)
+    myeff.SetName(f"{nameyear}_{eff}")
+    SFhists.append(myeff)
+    gr_mc_eff = get1DEfficiency(
+        h1_mc_num,
+        h1_mc_den,
+        name=f"{eff}_{nameyear}",
+        title=titles.get(eff, eff),
+    )
+
+    draw1DEfficiencyPlot(
+        gr_mc_eff,
+        title=titles.get(eff, eff),
+        x_title="p_{T} [GeV]",
+        y_title="Top-Tagging Efficiency",
+        y_range=(0.0, 1.12),
+        out_name=f"{eff}_{nameyear}",
+    )
+
+fileMC.Close()
+
 nameyear='2024'
 file = ROOT.TFile.Open(HistAddress + nameyear + '_topTagBG.root')
 
@@ -223,7 +263,6 @@ os.system('tar -cvf topTagSF.tar  topTagSF')
 #            H1Nom.Add(H1Nom_sub3,-1)
 #            H1Den.Add(H1Den_sub3,-1)            
 #            comparePlotWithRatio([H1Den,H1Nom],["all", "pass"],namech+"_"+namevar, namevar)
-SFhists=[]
 Shapes=[]
 ShapesName=[]
 for numyear, nameyear in enumerate(year):

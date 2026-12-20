@@ -180,11 +180,11 @@ void MyAnalysis::objectSelection(){
       sysUpWeights[getVecPos(sys,"muId")] = sysUpWeights[getVecPos(sys,"muId")] * csetMuId->evaluate({abs(Muon_eta[l]),  Muon_pt[l], "systup"});// * scale_factor1D(Sf_muDxydz_H,Muon_eta[l],"central");
       sysDownWeights[getVecPos(sys,"muId")] = sysDownWeights[getVecPos(sys,"muId")] * csetMuId->evaluate({abs(Muon_eta[l]),  Muon_pt[l], "systdown"});// * scale_factor1D(Sf_muDxydz_H,Muon_eta[l],"central");      
     }
-    if(Muon_pt[l] > 30 && Muon_pt[l] < 50 && abs(Muon_eta[l])<2.4 && Muon_tightId[l] && Muon_pfIsoId[l]>=2){
+    if(Muon_pt[l] > 30 && Muon_pt[l] < 50 && abs(Muon_eta[l])<2.4 && Muon_tightId[l]){
       selectedNonIsoLeptons->push_back(new lepton_candidate(Muon_pt[l],Muon_eta[l],Muon_phi[l],Muon_charge[l],l,10, Muon_pdgId[l],pass2dIso));
-      nominalWeights[getVecPos(sys,"muId")] = nominalWeights[getVecPos(sys,"muId")] * csetMuIdExtra->evaluate({Muon_eta[l],  Muon_pt[l], "nominal"}) * csetMuIsoExtra->evaluate({Muon_eta[l],  Muon_pt[l], "nominal"});
-      sysUpWeights[getVecPos(sys,"muId")] = sysUpWeights[getVecPos(sys,"muId")] * csetMuIdExtra->evaluate({Muon_eta[l],  Muon_pt[l], "systup"}) * csetMuIsoExtra->evaluate({Muon_eta[l],  Muon_pt[l], "systup"});
-      sysDownWeights[getVecPos(sys,"muId")] = sysDownWeights[getVecPos(sys,"muId")] * csetMuIdExtra->evaluate({Muon_eta[l],  Muon_pt[l], "systdown"}) * csetMuIsoExtra->evaluate({Muon_eta[l],  Muon_pt[l], "systdown"});
+      nominalWeights[getVecPos(sys,"muId")] = nominalWeights[getVecPos(sys,"muId")] * csetMuIdExtra->evaluate({Muon_eta[l],  Muon_pt[l], "nominal"});
+      sysUpWeights[getVecPos(sys,"muId")] = sysUpWeights[getVecPos(sys,"muId")] * csetMuIdExtra->evaluate({Muon_eta[l],  Muon_pt[l], "systup"});
+      sysDownWeights[getVecPos(sys,"muId")] = sysDownWeights[getVecPos(sys,"muId")] * csetMuIdExtra->evaluate({Muon_eta[l],  Muon_pt[l], "systdown"});
     }  
   }
     sort(selectedIsoLeptons->begin(), selectedIsoLeptons->end(), ComparePtLep);
@@ -278,14 +278,17 @@ void MyAnalysis::objectSelection(){
     }
 
     sort(selectedJets08->begin(), selectedJets08->end(), ComparePtJet);
+    sort(JESTotal08sysUp->begin(), JESTotal08sysUp->end(), ComparePtJet);
+    sort(JESTotal08sysDown->begin(), JESTotal08sysDown->end(), ComparePtJet);
+    sort(JER08sysUp->begin(), JER08sysUp->end(), ComparePtJet);
+    sort(JER08sysDown->begin(), JER08sysDown->end(), ComparePtJet);
     for (int n=0;n<nsrc;++n){
       sort((*JEC08sysUp)[n].begin(), (*JEC08sysUp)[n].end(), ComparePtJet);
       sort((*JEC08sysDown)[n].begin(), (*JEC08sysDown)[n].end(), ComparePtJet);
     }
 
-// Helper lambda to assign b-tag/lepton info and optionally evaluate the top-tag BDT
+// Helper lambda to assign b-tag/lepton info and optionally evaluate the ONNX top-tagger
   auto assignLepAndBDT = [&](std::vector<jet_candidate*>& jets, bool evalBDT) {
-    std::vector<Float_t> probs;
     for (size_t l = 0; l < jets.size(); ++l) {
       auto* jet = jets[l];
 
@@ -307,8 +310,8 @@ void MyAnalysis::objectSelection(){
 
       if (!evalBDT) continue;
 
-      // 3. Calculate BDT output per jet (default is zero)
-      jet->topTagBDT_ = 0;
+      // 3. Calculate ONNX top-tagger score P(ltopPb) per jet (default is zero)
+      jet->topTagBDT_ = 0.0;
       if (jet->lepIndex_ < 0) continue;
 
       globalParT3_QCD_ = FatJet_globalParT3_QCD[jet->indice_];
@@ -317,28 +320,27 @@ void MyAnalysis::objectSelection(){
       float sjBtag1 = (sjIdx1 >= 0) ? SubJet_btagUParTAK4B[sjIdx1] : -1.f;
       float sjBtag2 = (sjIdx2 >= 0) ? SubJet_btagUParTAK4B[sjIdx2] : -1.f;
       jetSubJet_btagUParTAK4B_ = std::max(sjBtag1, sjBtag2);
+
       if (jet->lepFlavor_ == 1) {
         lepPtOjetPt_ = Electron_pt[jet->lepIndex_] / jet->pt_;
         lepIso_ = Electron_miniPFRelIso_all[jet->lepIndex_];
         globalParT3_TopbWlv_ = FatJet_globalParT3_TopbWev[jet->indice_];
-        MVA_lepPtOjetPt = lepPtOjetPt_;
-        MVA_globalParT3_TopbWlv = globalParT3_TopbWlv_;
-        MVA_globalParT3_QCD = globalParT3_QCD_;
-        MVA_lepIso = lepIso_;
-        MVA_jetSubJet_btagUParTAK4B = jetSubJet_btagUParTAK4B_;
-        probs = readerMVAtopTagEle->EvaluateMulticlass("BDT::BDT");
-        jet->topTagBDT_ = probs[0];
+        jet->topTagBDT_ = onnxTopTagEle_->evaluate(
+            lepPtOjetPt_,
+            globalParT3_TopbWlv_,
+            globalParT3_QCD_,
+            lepIso_,
+            jetSubJet_btagUParTAK4B_);
       } else if (jet->lepFlavor_ == 10) {
         lepPtOjetPt_ = Muon_pt[jet->lepIndex_] / jet->pt_;
         lepIso_ = Muon_miniPFRelIso_all[jet->lepIndex_];
         globalParT3_TopbWlv_ = FatJet_globalParT3_TopbWmv[jet->indice_];
-        MVA_lepPtOjetPt = lepPtOjetPt_;
-        MVA_globalParT3_TopbWlv = globalParT3_TopbWlv_;
-        MVA_globalParT3_QCD = globalParT3_QCD_;
-        MVA_lepIso = lepIso_;
-        MVA_jetSubJet_btagUParTAK4B = jetSubJet_btagUParTAK4B_;
-        probs = readerMVAtopTagMu->EvaluateMulticlass("BDT::BDT");
-        jet->topTagBDT_ = probs[0];
+        jet->topTagBDT_ = onnxTopTagMu_->evaluate(
+            lepPtOjetPt_,
+            globalParT3_TopbWlv_,
+            globalParT3_QCD_,
+            lepIso_,
+            jetSubJet_btagUParTAK4B_);
       }
     }
   };
@@ -358,20 +360,134 @@ void MyAnalysis::objectSelection(){
       assignLepAndBDT((*JEC08sysDown)[n], true);
     }
   }
+  // Top tag SF
+  float tTagEle_eff;
+  float topTeleWeightMC=1;
+  float topTeleWeightMC1=1;
+  float topTeleWeightMC2=1;
+  float topTeleWeightMC3=1;
+  float topTeleWeightData1Up=1;
+  float topTeleWeightData1Down=1;
+  float topTeleWeightData2Up=1;
+  float topTeleWeightData2Down=1;
+  float topTeleWeightData3Up=1;
+  float topTeleWeightData3Down=1;
 
-  // Top-tag SF (nominal)
+  float tTagMu_eff;
+  float topTmuWeightMC1=1;
+  float topTmuWeightMC2=1;
+  float topTmuWeightMC3=1;
+  float topTmuWeightData1Up=1;
+  float topTmuWeightData1Down=1;
+  float topTmuWeightData2Up=1;
+  float topTmuWeightData2Down=1;
+  float topTmuWeightData3Up=1;
+  float topTmuWeightData3Down=1;
+
   for (size_t l = 0; l < selectedJets08->size(); ++l) {
-    if (data == "data") continue;
-    bool top = false;
-    auto* jet = (*selectedJets08)[l];
-    if (jet->lepFlavor_ == 1) top = isFromTop(Electron_genPartIdx[jet->lepIndex_]);
-    if (jet->lepFlavor_ == 10) top = isFromTop(Muon_genPartIdx[jet->lepIndex_]);
-    if (jet->lepFlavor_ == 1 && jet->istop(jet->topTagBDT_, year) && top)
-      nominalWeights[getVecPos(sys, "topTagSF")] *= scale_factor1D(Sf_topTagEff_ele_H, jet->pt_, "central");
-    if (jet->lepFlavor_ == 10 && jet->istop(jet->topTagBDT_, year) && top)
-      nominalWeights[getVecPos(sys, "topTagSF")] *= scale_factor1D(Sf_topTagEff_mu_H, jet->pt_, "central");
-  }
-  
+    auto *jet = (*selectedJets08)[l];	  
+    int genIdx = FatJet_genJetAK8Idx[jet->indice_];
+    bool isBFlavour = genIdx >= 0 && abs(GenJetAK8_partonFlavour[genIdx]) == 5;
+    bool lepTypeT = false;
+    if(jet->lepFlavor_==1) lepTypeT = isFromTop(Electron_genPartIdx[jet->lepIndex_]);     
+    if(jet->lepFlavor_==10) lepTypeT = isFromTop(Muon_genPartIdx[jet->lepIndex_]);
+    if(lepTypeT  && isBFlavour){
+      if(jet->lepFlavor_ == 1){	              
+        tTagEle_eff = scale_factor1D(eff_eletopTag, jet->pt_, "central");	    
+        if(jet->istop(jet->topTagBDT_, year)){
+          if(jet->pt_>=200 && jet->pt_<300) {
+            topTeleWeightData1Up *= (1.15*tTagEle_eff);
+            topTeleWeightData1Down *= (0.85*tTagEle_eff);	
+	    topTeleWeightMC1 *= tTagEle_eff;
+	  }  
+          if(jet->pt_>=300 && jet->pt_<500){
+            topTeleWeightData2Up *= (1.15*tTagEle_eff);
+            topTeleWeightData2Down *= (0.85*tTagEle_eff);		   
+	    topTeleWeightMC2 *= tTagEle_eff;
+	  }  
+          if(jet->pt_>=500) {
+            topTeleWeightData3Up *= (1.15*tTagEle_eff);
+            topTeleWeightData3Down *= (0.85*tTagEle_eff);		   
+	    topTeleWeightMC3 *= tTagEle_eff;
+	  }  
+        }
+        else{
+          if(jet->pt_>=200 && jet->pt_<300){
+            topTeleWeightData1Up *= (1-(1.15*tTagEle_eff));
+            topTeleWeightData1Down *= (1-(0.85*tTagEle_eff));
+            topTeleWeightMC1 *= (1-tTagEle_eff);
+	  }  
+          if(jet->pt_>=300 && jet->pt_<500){
+            topTeleWeightData2Up *= (1-(1.15*tTagEle_eff));
+            topTeleWeightData2Down *= (1-(0.85*tTagEle_eff));
+	    topTeleWeightMC2 *= (1-tTagEle_eff);
+	  }  
+          if(jet->pt_>=500){
+            topTeleWeightData3Up *= (1-(1.15*tTagEle_eff));
+            topTeleWeightData3Down *= (1-(0.85*tTagEle_eff));		 
+	    topTeleWeightMC3 *= (1-tTagEle_eff);
+	  }  
+        }	
+      }  	 
+      if (jet->lepFlavor_ == 10){ 
+        tTagMu_eff = scale_factor1D(eff_mutopTag, jet->pt_, "central");
+	if(jet->istop(jet->topTagBDT_, year)){
+          if(jet->pt_>=200 && jet->pt_<300) {
+            topTmuWeightData1Up *= (1.15*tTagMu_eff);
+            topTmuWeightData1Down *= (0.85*tTagMu_eff);
+            topTmuWeightMC1 *= tTagMu_eff;
+          }
+          if(jet->pt_>=300 && jet->pt_<500){
+            topTmuWeightData2Up *= (1.15*tTagMu_eff);
+            topTmuWeightData2Down *= (0.85*tTagMu_eff);
+            topTmuWeightMC2 *= tTagMu_eff;
+          }
+          if(jet->pt_>=500) {
+            topTmuWeightData3Up *= (1.15*tTagMu_eff);
+            topTmuWeightData3Down *= (0.85*tTagMu_eff);
+            topTmuWeightMC3 *= tTagMu_eff;
+          }
+        }
+        else{
+          if(jet->pt_>=200 && jet->pt_<300){
+            topTmuWeightData1Up *= (1-(1.15*tTagMu_eff));
+            topTmuWeightData1Down *= (1-(0.85*tTagMu_eff));
+            topTmuWeightMC1 *= (1-tTagMu_eff);
+          }
+          if(jet->pt_>=300 && jet->pt_<500){
+            topTmuWeightData2Up *= (1-(1.15*tTagMu_eff));
+            topTmuWeightData2Down *= (1-(0.85*tTagMu_eff));
+            topTmuWeightMC2 *= (1-tTagMu_eff);
+          }
+          if(jet->pt_>=500){
+            topTmuWeightData3Up *= (1-(1.15*tTagMu_eff));
+            topTmuWeightData3Down *= (1-(0.85*tTagMu_eff));
+            topTmuWeightMC3 *= (1-tTagMu_eff);
+	  }  
+        }
+      }
+    } 
+  }  
+  nominalWeights[getVecPos(sys,"topTagSfEleBin1")] = 1;
+  sysUpWeights[getVecPos(sys,"topTagSfEleBin1")] = topTeleWeightData1Up/topTeleWeightMC1;
+  sysDownWeights[getVecPos(sys,"topTagSfEleBin1")] = topTeleWeightData1Down/topTeleWeightMC1;
+  nominalWeights[getVecPos(sys,"topTagSfEleBin2")] = 1;
+  sysUpWeights[getVecPos(sys,"topTagSfEleBin2")] = topTeleWeightData2Up/topTeleWeightMC2;
+  sysDownWeights[getVecPos(sys,"topTagSfEleBin2")] = topTeleWeightData2Down/topTeleWeightMC2;
+  nominalWeights[getVecPos(sys,"topTagSfEleBin3")] = 1;
+  sysUpWeights[getVecPos(sys,"topTagSfEleBin3")] = topTeleWeightData3Up/topTeleWeightMC3;
+  sysDownWeights[getVecPos(sys,"topTagSfEleBin3")] = topTeleWeightData3Down/topTeleWeightMC3;
+
+  nominalWeights[getVecPos(sys,"topTagSfMuBin1")] = 1;
+  sysUpWeights[getVecPos(sys,"topTagSfMuBin1")] = topTmuWeightData1Up/topTmuWeightMC1;
+  sysDownWeights[getVecPos(sys,"topTagSfMuBin1")] = topTmuWeightData1Down/topTmuWeightMC1;
+  nominalWeights[getVecPos(sys,"topTagSfMuBin2")] = 1;
+  sysUpWeights[getVecPos(sys,"topTagSfMuBin2")] = topTmuWeightData2Up/topTmuWeightMC2;
+  sysDownWeights[getVecPos(sys,"topTagSfMuBin2")] = topTmuWeightData2Down/topTmuWeightMC2;
+  nominalWeights[getVecPos(sys,"topTagSfMuBin3")] = 1;
+  sysUpWeights[getVecPos(sys,"topTagSfMuBin3")] = topTmuWeightData3Up/topTmuWeightMC3;
+  sysDownWeights[getVecPos(sys,"topTagSfMuBin3")] = topTmuWeightData3Down/topTmuWeightMC3;  
+
 
 //////////////////////////////////Ak4 jets////////////////////////////////////////////////////////////////////////////
 //jets
@@ -382,80 +498,85 @@ void MyAnalysis::objectSelection(){
     JESTotalsysDown = new std::vector<jet_candidate*>(); 
     JECsysUp = new std::vector<std::vector<jet_candidate*>>(nsrc);
     JECsysDown = new std::vector<std::vector<jet_candidate*>>(nsrc);
-    for (int l=0;l<nJet;l++){
-      if(abs(Jet_eta[l]) >= 2.4) continue;
-      if(!passAK4PuppiJetID(Jet_neHEF[l],Jet_neEmEF[l],Jet_nConstituents[l],Jet_chHEF[l],Jet_chMultiplicity[l],Jet_muEF[l],Jet_chEmEF[l])) continue;      
-      if (jetVetoMaps_H->GetBinContent(jetVetoMaps_H->GetXaxis()->FindBin(Jet_eta[l]),jetVetoMaps_H->GetYaxis()->FindBin(Jet_phi[l]))>0) continue;
-//      jetlepfail = false;
-//      for (int i=0;i<selectedNonIsoLeptons->size();i++){
-//        if(deltaR((*selectedNonIsoLeptons)[i]->eta_,(*selectedNonIsoLeptons)[i]->phi_,Jet_eta[l],Jet_phi[l]) < 0.4 ) jetlepfail=true;
-//      }
-//      if(jetlepfail) continue;
-      jetlepfail = false;
-      for (int i=0;i<selectedJets08->size();i++){
-	if((*selectedJets08)[i]->istop((*selectedJets08)[i]->topTagBDT_, year)){      
-          if(deltaR((*selectedJets08)[i]->eta_,(*selectedJets08)[i]->phi_,Jet_eta[l],Jet_phi[l]) < 0.8 ) jetlepfail=true;
-	}  
-      }
-      if(jetlepfail) continue;
-
-      if( Jet_pt_corr[l]>30) selectedJets->push_back(new jet_candidate(Jet_pt_corr[l],Jet_eta[l],Jet_phi[l],Jet_mass[l],Jet_btagUParTAK4B[l], year,Jet_partonFlavour[l],l,0,0,0, 0, 0, 0));        
+    auto passesAk8Overlap = [&](float jetEta, float jetPhi, const std::vector<jet_candidate*>& ak8Jets) -> bool {
+          for (size_t i = 0; i < ak8Jets.size(); ++i) {
+            if (ak8Jets[i]->lepFlavor_ > 0 && ak8Jets[i]->istop(ak8Jets[i]->topTagBDT_, year)) {
+              if (deltaR(ak8Jets[i]->eta_, ak8Jets[i]->phi_, jetEta, jetPhi) < 0.8) {
+                return false;
+              }
+            }
+          }
+          return true;
+        };
+    
+    auto fillAk4IfValid = [&](int l, float pt, const std::vector<jet_candidate*>& ak8Jets, std::vector<jet_candidate*>& outAk4Jets) {
+      if (pt <= 30.0f) return;
+      if (!passesAk8Overlap(Jet_eta[l], Jet_phi[l], ak8Jets)) return;
+      outAk4Jets.push_back(new jet_candidate(
+          pt, Jet_eta[l], Jet_phi[l], Jet_mass[l],
+          Jet_btagUParTAK4B[l], year, Jet_partonFlavour[l], l,
+          0, 0, 0, 0, 0, 0));
+    };
+      
+    for (int l = 0; l < nJet; l++) {
+      if (std::abs(Jet_eta[l]) >= 2.4) continue;
+      if (!passAK4PuppiJetID(Jet_neHEF[l], Jet_neEmEF[l], Jet_nConstituents[l],
+                             Jet_chHEF[l], Jet_chMultiplicity[l], Jet_muEF[l], Jet_chEmEF[l])) continue;
+      if (jetVetoMaps_H->GetBinContent(
+              jetVetoMaps_H->GetXaxis()->FindBin(Jet_eta[l]),
+              jetVetoMaps_H->GetYaxis()->FindBin(Jet_phi[l])) > 0) continue;
+    
+      fillAk4IfValid(l, Jet_pt_corr[l], *selectedJets08, *selectedJets);
+    
       if (data == "mc") {
-        for (int n=0;n<nsrc;++n){
-          if (Jet_pt_jesUp[n][l]>30.){
-            (*JECsysUp)[n].push_back(new jet_candidate(Jet_pt_jesUp[n][l],Jet_eta[l],Jet_phi[l],Jet_mass[l],Jet_btagUParTAK4B[l], year,Jet_partonFlavour[l],l,0,0,0, 0, 0, 0));
-          }
-          if (Jet_pt_jesDown[n][l]>30.){
-            (*JECsysDown)[n].push_back(new jet_candidate(Jet_pt_jesDown[n][l],Jet_eta[l],Jet_phi[l],Jet_mass[l],Jet_btagUParTAK4B[l], year,Jet_partonFlavour[l],l,0,0,0, 0, 0, 0));
-          }
+        for (int n = 0; n < nsrc; ++n) {
+          fillAk4IfValid(l, Jet_pt_jesUp[n][l],   (*JEC08sysUp)[n],   (*JECsysUp)[n]);
+          fillAk4IfValid(l, Jet_pt_jesDown[n][l], (*JEC08sysDown)[n], (*JECsysDown)[n]);
         }
-        if (Jet_pt_jerUp[l]>30.){
-          JERsysUp->push_back(new jet_candidate(Jet_pt_jerUp[l],Jet_eta[l],Jet_phi[l],Jet_mass[l],Jet_btagUParTAK4B[l], year,Jet_partonFlavour[l],l,0,0,0, 0, 0, 0));
-        }
-        if (Jet_pt_jerDown[l]>30.){
-          JERsysDown->push_back(new jet_candidate(Jet_pt_jerDown[l],Jet_eta[l],Jet_phi[l],Jet_mass[l],Jet_btagUParTAK4B[l], year,Jet_partonFlavour[l],l,0,0,0, 0, 0, 0));
-        }
-	if (Jet_pt_jesTotalUp[l]>30.){
-          JESTotalsysUp->push_back(new jet_candidate(Jet_pt_jesTotalUp[l],Jet_eta[l],Jet_phi[l],Jet_mass[l],Jet_btagUParTAK4B[l], year,Jet_partonFlavour[l],l,0,0,0, 0, 0, 0));
-        }
-        if (Jet_pt_jesTotalDown[l]>30.){
-          JESTotalsysDown->push_back(new jet_candidate(Jet_pt_jesTotalDown[l],Jet_eta[l],Jet_phi[l],Jet_mass[l],Jet_btagUParTAK4B[l], year,Jet_partonFlavour[l],l,0,0,0, 0, 0, 0));
-	}  
-      }	      
+        fillAk4IfValid(l, Jet_pt_jerUp[l],        *JER08sysUp,        *JERsysUp);
+        fillAk4IfValid(l, Jet_pt_jerDown[l],      *JER08sysDown,      *JERsysDown);
+        fillAk4IfValid(l, Jet_pt_jesTotalUp[l],   *JESTotal08sysUp,   *JESTotalsysUp);
+        fillAk4IfValid(l, Jet_pt_jesTotalDown[l], *JESTotal08sysDown, *JESTotalsysDown);
+      }
     }
-
+      
     sort(selectedJets->begin(), selectedJets->end(), ComparePtJet);
-    for (int n=0;n<nsrc;++n){
+    sort(JERsysUp->begin(), JERsysUp->end(), ComparePtJet);
+    sort(JERsysDown->begin(), JERsysDown->end(), ComparePtJet);
+    sort(JESTotalsysUp->begin(), JESTotalsysUp->end(), ComparePtJet);
+    sort(JESTotalsysDown->begin(), JESTotalsysDown->end(), ComparePtJet);
+    for (int n = 0; n < nsrc; ++n) {
       sort((*JECsysUp)[n].begin(), (*JECsysUp)[n].end(), ComparePtJet);
       sort((*JECsysDown)[n].begin(), (*JECsysDown)[n].end(), ComparePtJet);
     }
+
 
 //// Btag SF
     for (int l=0;l<selectedJets->size();l++){
       if(data == "data") continue;
       if((*selectedJets)[l]->pt_<30) continue;
-      BJetSF=csetBcJetSF->evaluate({"central", "M", 5, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
-      CJetSF=csetBcJetSF->evaluate({"central", "M", 4, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
-      LJetSF=csetLightJetSF->evaluate({"central", "M", 0, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
+      BJetSF=csetBcJetSF->evaluate({"central", "L", 5, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
+      CJetSF=csetBcJetSF->evaluate({"central", "L", 4, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
+      LJetSF=csetLightJetSF->evaluate({"central", "L", 0, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
       BJetEff=scale_factor(btagEff_b_H, (*selectedJets)[l]->pt_, abs((*selectedJets)[l]->eta_),"central", true, false);
       CJetEff=scale_factor(btagEff_c_H, (*selectedJets)[l]->pt_, abs((*selectedJets)[l]->eta_),"central", true, false);
       LJetEff=scale_factor(btagEff_udsg_H, (*selectedJets)[l]->pt_, abs((*selectedJets)[l]->eta_),"central", true, false);
 
-      BJetSF_UpCorr=csetBcJetSF->evaluate({"up_correlated", "M", 5, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
-      CJetSF_UpCorr=csetBcJetSF->evaluate({"up_correlated", "M", 4, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
-      LJetSF_UpCorr=csetLightJetSF->evaluate({"up_correlated", "M", 0, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
-      BJetSF_UpUnCorr=csetBcJetSF->evaluate({"up_uncorrelated", "M", 5, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
-      CJetSF_UpUnCorr=csetBcJetSF->evaluate({"up_uncorrelated", "M", 4, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
-      LJetSF_UpUnCorr=csetLightJetSF->evaluate({"up_uncorrelated", "M", 0, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
-      BJetSF_DownCorr=csetBcJetSF->evaluate({"down_correlated", "M", 5, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
-      CJetSF_DownCorr=csetBcJetSF->evaluate({"down_correlated", "M", 4, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
-      LJetSF_DownCorr=csetLightJetSF->evaluate({"down_correlated", "M", 0, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
-      BJetSF_DownUnCorr=csetBcJetSF->evaluate({"down_uncorrelated", "M", 5, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
-      CJetSF_DownUnCorr=csetBcJetSF->evaluate({"down_uncorrelated", "M", 4, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
-      LJetSF_DownUnCorr=csetLightJetSF->evaluate({"down_uncorrelated", "M", 0, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
+      BJetSF_UpCorr=csetBcJetSF->evaluate({"up_correlated", "L", 5, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
+      CJetSF_UpCorr=csetBcJetSF->evaluate({"up_correlated", "L", 4, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
+      LJetSF_UpCorr=csetLightJetSF->evaluate({"up_correlated", "L", 0, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
+      BJetSF_UpUnCorr=csetBcJetSF->evaluate({"up_uncorrelated", "L", 5, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
+      CJetSF_UpUnCorr=csetBcJetSF->evaluate({"up_uncorrelated", "L", 4, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
+      LJetSF_UpUnCorr=csetLightJetSF->evaluate({"up_uncorrelated", "L", 0, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
+      BJetSF_DownCorr=csetBcJetSF->evaluate({"down_correlated", "L", 5, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
+      CJetSF_DownCorr=csetBcJetSF->evaluate({"down_correlated", "L", 4, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
+      LJetSF_DownCorr=csetLightJetSF->evaluate({"down_correlated", "L", 0, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
+      BJetSF_DownUnCorr=csetBcJetSF->evaluate({"down_uncorrelated", "L", 5, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
+      CJetSF_DownUnCorr=csetBcJetSF->evaluate({"down_uncorrelated", "L", 4, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
+      LJetSF_DownUnCorr=csetLightJetSF->evaluate({"down_uncorrelated", "L", 0, abs((*selectedJets)[l]->eta_),(*selectedJets)[l]->pt_});
 //b-quark
       if( abs((*selectedJets)[l]->flavor_) == 5){
-        if( (*selectedJets)[l]->btagM_ ) {
+        if( (*selectedJets)[l]->btagL_ ) {
           P_bjet_mc = P_bjet_mc * BJetEff;
           nominalWeights[getVecPos(sys,"bcTagSfCorr")] = nominalWeights[getVecPos(sys,"bcTagSfCorr")] * BJetEff * BJetSF;
           sysUpWeights[getVecPos(sys,"bcTagSfCorr")] = sysUpWeights[getVecPos(sys,"bcTagSfCorr")] * BJetEff * BJetSF_UpCorr;
@@ -471,7 +592,7 @@ void MyAnalysis::objectSelection(){
           sysUpWeights[getVecPos(sys,"LTagSfUnCorr")] = sysUpWeights[getVecPos(sys,"LTagSfUnCorr")] * BJetEff * BJetSF;
           sysDownWeights[getVecPos(sys,"LTagSfUnCorr")] = sysDownWeights[getVecPos(sys,"LTagSfUnCorr")] * BJetEff * BJetSF;
         }
-        if( !(*selectedJets)[l]->btagM_ ) {
+        if( !(*selectedJets)[l]->btagL_ ) {
           P_bjet_mc = P_bjet_mc * (1 - BJetEff);
           nominalWeights[getVecPos(sys,"bcTagSfCorr")] = nominalWeights[getVecPos(sys,"bcTagSfCorr")]* (1- (BJetEff * BJetSF));
           sysUpWeights[getVecPos(sys,"bcTagSfCorr")] = sysUpWeights[getVecPos(sys,"bcTagSfCorr")]* (1- (BJetEff * BJetSF_UpCorr));
@@ -490,7 +611,7 @@ void MyAnalysis::objectSelection(){
       }
 //c-quark
       if( abs((*selectedJets)[l]->flavor_) == 4){
-        if( (*selectedJets)[l]->btagM_) {
+        if( (*selectedJets)[l]->btagL_) {
           P_bjet_mc = P_bjet_mc * CJetEff;
           nominalWeights[getVecPos(sys,"bcTagSfCorr")] = nominalWeights[getVecPos(sys,"bcTagSfCorr")] * CJetEff * CJetSF;
           sysUpWeights[getVecPos(sys,"bcTagSfCorr")] = sysUpWeights[getVecPos(sys,"bcTagSfCorr")] * CJetEff * CJetSF_UpCorr;
@@ -506,7 +627,7 @@ void MyAnalysis::objectSelection(){
           sysUpWeights[getVecPos(sys,"LTagSfUnCorr")] = sysUpWeights[getVecPos(sys,"LTagSfUnCorr")] * CJetEff * CJetSF;
           sysDownWeights[getVecPos(sys,"LTagSfUnCorr")] = sysDownWeights[getVecPos(sys,"LTagSfUnCorr")] * CJetEff * CJetSF;
         }
-        if( !(*selectedJets)[l]->btagM_ ) {
+        if( !(*selectedJets)[l]->btagL_ ) {
           P_bjet_mc = P_bjet_mc * (1 - CJetEff);
           nominalWeights[getVecPos(sys,"bcTagSfCorr")] = nominalWeights[getVecPos(sys,"bcTagSfCorr")]* (1- (CJetEff * CJetSF));
           sysUpWeights[getVecPos(sys,"bcTagSfCorr")] = sysUpWeights[getVecPos(sys,"bcTagSfCorr")]* (1- (CJetEff * CJetSF_UpCorr));
@@ -526,7 +647,7 @@ void MyAnalysis::objectSelection(){
 
 //light-quark
       if( abs((*selectedJets)[l]->flavor_) != 4 && abs((*selectedJets)[l]->flavor_) != 5){
-        if( (*selectedJets)[l]->btagM_) {
+        if( (*selectedJets)[l]->btagL_) {
           P_bjet_mc = P_bjet_mc * LJetEff;
           nominalWeights[getVecPos(sys,"bcTagSfCorr")] = nominalWeights[getVecPos(sys,"bcTagSfCorr")]* LJetEff * LJetSF;
           sysUpWeights[getVecPos(sys,"bcTagSfCorr")] = sysUpWeights[getVecPos(sys,"bcTagSfCorr")]* LJetEff * LJetSF;
@@ -542,7 +663,7 @@ void MyAnalysis::objectSelection(){
           sysUpWeights[getVecPos(sys,"LTagSfUnCorr")] = sysUpWeights[getVecPos(sys,"LTagSfUnCorr")] * LJetEff * LJetSF_UpUnCorr;
           sysDownWeights[getVecPos(sys,"LTagSfUnCorr")] = sysDownWeights[getVecPos(sys,"LTagSfUnCorr")] * LJetEff * LJetSF_DownUnCorr;
         }
-        if( !(*selectedJets)[l]->btagM_ ) {
+        if( !(*selectedJets)[l]->btagL_ ) {
           P_bjet_mc = P_bjet_mc * (1 - LJetEff);
           nominalWeights[getVecPos(sys,"bcTagSfCorr")] = nominalWeights[getVecPos(sys,"bcTagSfCorr")]* (1- (LJetEff * LJetSF));
           sysUpWeights[getVecPos(sys,"bcTagSfCorr")] = sysUpWeights[getVecPos(sys,"bcTagSfCorr")]* (1- (LJetEff * LJetSF));

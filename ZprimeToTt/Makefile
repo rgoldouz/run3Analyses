@@ -1,6 +1,6 @@
 # Compiler & ROOT configuration
-CXX       := g++ -m64
-LD        := g++ -m64
+CXX        := g++ -m64
+LD         := g++ -m64
 ROOTCFLAGS := $(shell root-config --cflags)
 ROOTGLIBS  := $(shell root-config --glibs)
 
@@ -22,6 +22,7 @@ INCLUDES := -I./include \
             -I$(CMSSW_BASE)/src \
             -I$(FMT_INC) \
             -I$(ONNX_DIR)/include \
+            -I$(ONNX_DIR)/include/onnxruntime/core/session \
             -I$(JES_DIR)
 
 LIBDIRS  := -L./lib \
@@ -43,7 +44,7 @@ EXTLIBS  := -lRestFrames \
 
 GLIBS    := $(ROOTGLIBS) -lMinuit -lMinuit2 -lTreePlayer -lGenVector -lTMVA
 
-CXXFLAGS := -g -fPIC -fno-var-tracking -Wno-deprecated -D_GNU_SOURCE -O2 $(INCLUDES) $(ROOTCFLAGS)
+CXXFLAGS := -g -fPIC -fno-var-tracking -Wno-deprecated -D_GNU_SOURCE -O2 -MMD -MP $(INCLUDES) $(ROOTCFLAGS)
 SOFLAGS  := -O -shared -fPIC
 LDFLAGS  :=
 
@@ -76,6 +77,7 @@ CORRSRCS := $(JES_DIR)/JecConfigReader.cpp \
             $(JES_DIR)/JvmApplication.cpp
 
 OBJS := $(SRCS:.cc=.o) $(CORRSRCS:.cpp=.o)
+DEPS := $(OBJS:.o=.d) src/main.d
 LIB  := lib/libmain.so
 BIN  := bin/RunAll
 
@@ -103,10 +105,12 @@ $(BIN): src/main.C $(LIB)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 clean:
-	$(RM) $(OBJS) $(LIB) $(BIN)
+	$(RM) $(OBJS) $(DEPS) $(LIB) $(BIN)
 
 purge:
-	$(RM) $(OBJS)
+	$(RM) $(OBJS) $(DEPS)
 
 deps: $(SRCS)
 	makedepend $(INCLUDES) $^
+
+-include $(DEPS)

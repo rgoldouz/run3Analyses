@@ -62,12 +62,15 @@
     {"t1llMZw",                            {40,      sizeof(binsMz)/sizeof(double) - 1, binsMz}},   
     {"ttM",                                {41,      sizeof(binsMtt)/sizeof(double) - 1, binsMtt}},       
     {"ttDY",                               {42,      sizeof(binsDYtt)/sizeof(double) - 1, binsDYtt}},
-    {"ttM_reg",                            {43,      sizeof(binsMtt)/sizeof(double) - 1, binsMtt}},    
+    {"ttM_reg",                            {43,      sizeof(binsMtt)/sizeof(double) - 1, binsMtt}},   
+    {"jetSumPt",                           {44,      sizeof(binsPtFatj)/sizeof(double) - 1, binsPtFatj }},    
+    {"ST",                                 {45,      sizeof(binsPtFatj)/sizeof(double) - 1, binsPtFatj }},    
    };
 
    const std::map<TString, std::tuple<int, int, const double*>> MyAnalysis::varsFullSys =
    {
     {"ttM_reg",                            {0,      sizeof(binsMtt)/sizeof(double) - 1, binsMtt}},
+    {"jetSumPt",                           {1,      sizeof(binsPtFatj)/sizeof(double) - 1, binsPtFatj }},    
    };
 
 void MyAnalysis::initiateHists(bool ifSys){
@@ -262,133 +265,140 @@ void MyAnalysis::initiateHists(bool ifSys){
   tree_outTopTag->Branch("lepFlavour"      , &lepFlavour_ , "lepFlavour/I" ) ;
   tree_outTopTag->Branch("jetClass"      , &jetClass_ , "jetClass/I" ) ;	  
 
-tree_outMassRegression = new TTree("ttMassRegression","Zprime analysis") ;
+  tree_outMassRegression = new TTree("ttMassRegression", "Zprime analysis");
 
-  // --- Leptons ---
-  tree_outMassRegression->Branch("ttMassReg_lep1Pt"           , &ttMassReg_lep1Pt           , "ttMassReg_lep1Pt/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_lep1Eta"          , &ttMassReg_lep1Eta          , "ttMassReg_lep1Eta/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_lep1Phi"          , &ttMassReg_lep1Phi          , "ttMassReg_lep1Phi/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_lep1InJet"        , &ttMassReg_lep1InJet        , "ttMassReg_lep1InJet/O" ) ;
-  tree_outMassRegression->Branch("ttMassReg_lep2Pt"           , &ttMassReg_lep2Pt           , "ttMassReg_lep2Pt/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_lep2Eta"          , &ttMassReg_lep2Eta          , "ttMassReg_lep2Eta/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_lep2Phi"          , &ttMassReg_lep2Phi          , "ttMassReg_lep2Phi/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_lep2InJet"        , &ttMassReg_lep2InJet        , "ttMassReg_lep2InJet/O" ) ;
-  tree_outMassRegression->Branch("ttMassReg_llDr"             , &ttMassReg_llDr             , "ttMassReg_llDr/F" ) ;
+  // --- Region & Multiplicities ---
+  tree_outMassRegression->Branch("ttMassReg_inRegion"       , &ttMassReg_inRegion       , "ttMassReg_inRegion/O");
+  tree_outMassRegression->Branch("ttMassReg_regionId"       , &ttMassReg_regionId       , "ttMassReg_regionId/I");
+  tree_outMassRegression->Branch("ttMassReg_nAk8"           , &ttMassReg_nAk8           , "ttMassReg_nAk8/I");
+  tree_outMassRegression->Branch("ttMassReg_nTopTag"        , &ttMassReg_nTopTag        , "ttMassReg_nTopTag/I");
+  tree_outMassRegression->Branch("ttMassReg_nAk4"           , &ttMassReg_nAk4           , "ttMassReg_nAk4/I");
+  tree_outMassRegression->Branch("ttMassReg_nBTag"          , &ttMassReg_nBTag          , "ttMassReg_nBTag/I");
+  tree_outMassRegression->Branch("ttMassReg_nPV"            , &ttMassReg_nPV            , "ttMassReg_nPV/I");
 
-  // --- Top-tagged AK8 Jets (or visible top candidates) ---
-  tree_outMassRegression->Branch("ttMassReg_topJet1Pt"        , &ttMassReg_topJet1Pt        , "ttMassReg_topJet1Pt/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_topJet1Eta"       , &ttMassReg_topJet1Eta       , "ttMassReg_topJet1Eta/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_topJet1Phi"       , &ttMassReg_topJet1Phi       , "ttMassReg_topJet1Phi/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_topJet1Mass"      , &ttMassReg_topJet1Mass      , "ttMassReg_topJet1Mass/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_topJet1PtlFrac"   , &ttMassReg_topJet1PtlFrac   , "ttMassReg_topJet1PtlFrac/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_topJet1Drlj"      , &ttMassReg_topJet1Drlj      , "ttMassReg_topJet1Drlj/F" ) ;
+  // --- Dilepton System ---
+  tree_outMassRegression->Branch("ttMassReg_lep1Pt"         , &ttMassReg_lep1Pt         , "ttMassReg_lep1Pt/F");
+  tree_outMassRegression->Branch("ttMassReg_lep1Eta"        , &ttMassReg_lep1Eta        , "ttMassReg_lep1Eta/F");
+  tree_outMassRegression->Branch("ttMassReg_lep1Phi"        , &ttMassReg_lep1Phi        , "ttMassReg_lep1Phi/F");
+  tree_outMassRegression->Branch("ttMassReg_lep1Iso"        , &ttMassReg_lep1Iso        , "ttMassReg_lep1Iso/O");
+  tree_outMassRegression->Branch("ttMassReg_lep1InJet"      , &ttMassReg_lep1InJet      , "ttMassReg_lep1InJet/O");
+  tree_outMassRegression->Branch("ttMassReg_lep2Pt"         , &ttMassReg_lep2Pt         , "ttMassReg_lep2Pt/F");
+  tree_outMassRegression->Branch("ttMassReg_lep2Eta"        , &ttMassReg_lep2Eta        , "ttMassReg_lep2Eta/F");
+  tree_outMassRegression->Branch("ttMassReg_lep2Phi"        , &ttMassReg_lep2Phi        , "ttMassReg_lep2Phi/F");
+  tree_outMassRegression->Branch("ttMassReg_lep2Iso"        , &ttMassReg_lep2Iso        , "ttMassReg_lep2Iso/O");
+  tree_outMassRegression->Branch("ttMassReg_lep2InJet"      , &ttMassReg_lep2InJet      , "ttMassReg_lep2InJet/O");
+  tree_outMassRegression->Branch("ttMassReg_llM"            , &ttMassReg_llM            , "ttMassReg_llM/F");
+  tree_outMassRegression->Branch("ttMassReg_llPt"           , &ttMassReg_llPt           , "ttMassReg_llPt/F");
+  tree_outMassRegression->Branch("ttMassReg_llDr"           , &ttMassReg_llDr           , "ttMassReg_llDr/F");
+  tree_outMassRegression->Branch("ttMassReg_llDphi"         , &ttMassReg_llDphi         , "ttMassReg_llDphi/F");
 
-  tree_outMassRegression->Branch("ttMassReg_topJet2Pt"        , &ttMassReg_topJet2Pt        , "ttMassReg_topJet2Pt/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_topJet2Eta"       , &ttMassReg_topJet2Eta       , "ttMassReg_topJet2Eta/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_topJet2Phi"       , &ttMassReg_topJet2Phi       , "ttMassReg_topJet2Phi/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_topJet2Mass"      , &ttMassReg_topJet2Mass      , "ttMassReg_topJet2Mass/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_topJet2PtlFrac"   , &ttMassReg_topJet2PtlFrac   , "ttMassReg_topJet2PtlFrac/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_topJet2Drlj"      , &ttMassReg_topJet2Drlj      , "ttMassReg_topJet2Drlj/F" ) ;
+  // --- Leading 2 AK8 Jets & Di-AK8 Geometry ---
+  tree_outMassRegression->Branch("ttMassReg_ak8Jet1Pt"      , &ttMassReg_ak8Jet1Pt      , "ttMassReg_ak8Jet1Pt/F");
+  tree_outMassRegression->Branch("ttMassReg_ak8Jet1Eta"     , &ttMassReg_ak8Jet1Eta     , "ttMassReg_ak8Jet1Eta/F");
+  tree_outMassRegression->Branch("ttMassReg_ak8Jet1Phi"     , &ttMassReg_ak8Jet1Phi     , "ttMassReg_ak8Jet1Phi/F");
+  tree_outMassRegression->Branch("ttMassReg_ak8Jet1Mass"    , &ttMassReg_ak8Jet1Mass    , "ttMassReg_ak8Jet1Mass/F");
+  tree_outMassRegression->Branch("ttMassReg_ak8Jet1IsTop"   , &ttMassReg_ak8Jet1IsTop   , "ttMassReg_ak8Jet1IsTop/F");
+  tree_outMassRegression->Branch("ttMassReg_ak8Jet1LepIdx"  , &ttMassReg_ak8Jet1LepIdx  , "ttMassReg_ak8Jet1LepIdx/F");
+  tree_outMassRegression->Branch("ttMassReg_ak8Jet1PtlFrac" , &ttMassReg_ak8Jet1PtlFrac , "ttMassReg_ak8Jet1PtlFrac/F");
 
-  tree_outMassRegression->Branch("ttMassReg_ttDphi"           , &ttMassReg_ttDphi           , "ttMassReg_ttDphi/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_ttDeta"           , &ttMassReg_ttDeta           , "ttMassReg_ttDeta/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ak8Jet2Pt"      , &ttMassReg_ak8Jet2Pt      , "ttMassReg_ak8Jet2Pt/F");
+  tree_outMassRegression->Branch("ttMassReg_ak8Jet2Eta"     , &ttMassReg_ak8Jet2Eta     , "ttMassReg_ak8Jet2Eta/F");
+  tree_outMassRegression->Branch("ttMassReg_ak8Jet2Phi"     , &ttMassReg_ak8Jet2Phi     , "ttMassReg_ak8Jet2Phi/F");
+  tree_outMassRegression->Branch("ttMassReg_ak8Jet2Mass"    , &ttMassReg_ak8Jet2Mass    , "ttMassReg_ak8Jet2Mass/F");
+  tree_outMassRegression->Branch("ttMassReg_ak8Jet2IsTop"   , &ttMassReg_ak8Jet2IsTop   , "ttMassReg_ak8Jet2IsTop/F");
+  tree_outMassRegression->Branch("ttMassReg_ak8Jet2LepIdx"  , &ttMassReg_ak8Jet2LepIdx  , "ttMassReg_ak8Jet2LepIdx/F");
+  tree_outMassRegression->Branch("ttMassReg_ak8Jet2PtlFrac" , &ttMassReg_ak8Jet2PtlFrac , "ttMassReg_ak8Jet2PtlFrac/F");
 
-  // --- Reconstructed Tops & ttbar System (post-solver) ---
-  tree_outMassRegression->Branch("ttMassReg_recoTop1Pt"       , &ttMassReg_recoTop1Pt       , "ttMassReg_recoTop1Pt/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_recoTop1Eta"      , &ttMassReg_recoTop1Eta      , "ttMassReg_recoTop1Eta/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_recoTop1Mass"     , &ttMassReg_recoTop1Mass     , "ttMassReg_recoTop1Mass/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_recoTop2Pt"       , &ttMassReg_recoTop2Pt       , "ttMassReg_recoTop2Pt/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_recoTop2Eta"      , &ttMassReg_recoTop2Eta      , "ttMassReg_recoTop2Eta/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_recoTop2Mass"     , &ttMassReg_recoTop2Mass     , "ttMassReg_recoTop2Mass/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_ttPt"             , &ttMassReg_ttPt             , "ttMassReg_ttPt/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_ttRapidity"       , &ttMassReg_ttRapidity       , "ttMassReg_ttRapidity/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_ttDy"             , &ttMassReg_ttDy             , "ttMassReg_ttDy/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ak8_12_dPhi"    , &ttMassReg_ak8_12_dPhi    , "ttMassReg_ak8_12_dPhi/F");
+  tree_outMassRegression->Branch("ttMassReg_ak8_12_dEta"    , &ttMassReg_ak8_12_dEta    , "ttMassReg_ak8_12_dEta/F");
 
-  // --- Neutrino Solver Outputs & Quality ---
-  tree_outMassRegression->Branch("ttMassReg_nu1Pt"            , &ttMassReg_nu1Pt            , "ttMassReg_nu1Pt/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_nu2Pt"            , &ttMassReg_nu2Pt            , "ttMassReg_nu2Pt/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_nu1X"             , &ttMassReg_nu1X             , "ttMassReg_nu1X/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_nu2X"             , &ttMassReg_nu2X             , "ttMassReg_nu2X/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_nu1XOverJetP"     , &ttMassReg_nu1XOverJetP     , "ttMassReg_nu1XOverJetP/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_nu2XOverJetP"     , &ttMassReg_nu2XOverJetP     , "ttMassReg_nu2XOverJetP/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_nu1XOverLepP"     , &ttMassReg_nu1XOverLepP     , "ttMassReg_nu1XOverLepP/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_nu2XOverLepP"     , &ttMassReg_nu2XOverLepP     , "ttMassReg_nu2XOverLepP/F" ) ;
+  // --- Leading 4 AK4 Jets ---
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet1Pt"      , &ttMassReg_ak4Jet1Pt      , "ttMassReg_ak4Jet1Pt/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet1Eta"     , &ttMassReg_ak4Jet1Eta     , "ttMassReg_ak4Jet1Eta/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet1Phi"     , &ttMassReg_ak4Jet1Phi     , "ttMassReg_ak4Jet1Phi/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet1Mass"    , &ttMassReg_ak4Jet1Mass    , "ttMassReg_ak4Jet1Mass/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet1IsB"     , &ttMassReg_ak4Jet1IsB     , "ttMassReg_ak4Jet1IsB/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet1dRL1"    , &ttMassReg_ak4Jet1dRL1    , "ttMassReg_ak4Jet1dRL1/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet1dRL2"    , &ttMassReg_ak4Jet1dRL2    , "ttMassReg_ak4Jet1dRL2/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet1dRAk8_1" , &ttMassReg_ak4Jet1dRAk8_1 , "ttMassReg_ak4Jet1dRAk8_1/F");
 
-  tree_outMassRegression->Branch("ttMassReg_solverOK"         , &ttMassReg_solverOK         , "ttMassReg_solverOK/O" ) ;
-  tree_outMassRegression->Branch("ttMassReg_solverAtEdge"     , &ttMassReg_solverAtEdge     , "ttMassReg_solverAtEdge/O" ) ;
-  tree_outMassRegression->Branch("ttMassReg_chi2Total"        , &ttMassReg_chi2Total        , "ttMassReg_chi2Total/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_chi2M1"           , &ttMassReg_chi2M1           , "ttMassReg_chi2M1/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_chi2M2"           , &ttMassReg_chi2M2           , "ttMassReg_chi2M2/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_chi2Met"          , &ttMassReg_chi2Met          , "ttMassReg_chi2Met/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_chi2Reg"          , &ttMassReg_chi2Reg          , "ttMassReg_chi2Reg/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_solverLambda"     , &ttMassReg_solverLambda     , "ttMassReg_solverLambda/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_metResX"          , &ttMassReg_metResX          , "ttMassReg_metResX/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_metResY"          , &ttMassReg_metResY          , "ttMassReg_metResY/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_metResMag"        , &ttMassReg_metResMag        , "ttMassReg_metResMag/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet2Pt"      , &ttMassReg_ak4Jet2Pt      , "ttMassReg_ak4Jet2Pt/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet2Eta"     , &ttMassReg_ak4Jet2Eta     , "ttMassReg_ak4Jet2Eta/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet2Phi"     , &ttMassReg_ak4Jet2Phi     , "ttMassReg_ak4Jet2Phi/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet2Mass"    , &ttMassReg_ak4Jet2Mass    , "ttMassReg_ak4Jet2Mass/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet2IsB"     , &ttMassReg_ak4Jet2IsB     , "ttMassReg_ak4Jet2IsB/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet2dRL1"    , &ttMassReg_ak4Jet2dRL1    , "ttMassReg_ak4Jet2dRL1/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet2dRL2"    , &ttMassReg_ak4Jet2dRL2    , "ttMassReg_ak4Jet2dRL2/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet2dRAk8_1" , &ttMassReg_ak4Jet2dRAk8_1 , "ttMassReg_ak4Jet2dRAk8_1/F");
 
-  // --- MET & Geometry ---
-  tree_outMassRegression->Branch("ttMassReg_metPt"            , &ttMassReg_metPt            , "ttMassReg_metPt/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_metPhi"           , &ttMassReg_metPhi           , "ttMassReg_metPhi/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_metSig"           , &ttMassReg_metSig           , "ttMassReg_metSig/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_metTopJet1DPhi"   , &ttMassReg_metTopJet1DPhi   , "ttMassReg_metTopJet1DPhi/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_metTopJet2DPhi"   , &ttMassReg_metTopJet2DPhi   , "ttMassReg_metTopJet2DPhi/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_metL1DPhi"        , &ttMassReg_metL1DPhi        , "ttMassReg_metL1DPhi/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_metL2DPhi"        , &ttMassReg_metL2DPhi        , "ttMassReg_metL2DPhi/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_metParL1"         , &ttMassReg_metParL1         , "ttMassReg_metParL1/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_metParL2"         , &ttMassReg_metParL2         , "ttMassReg_metParL2/F" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet3Pt"      , &ttMassReg_ak4Jet3Pt      , "ttMassReg_ak4Jet3Pt/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet3Eta"     , &ttMassReg_ak4Jet3Eta     , "ttMassReg_ak4Jet3Eta/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet3Phi"     , &ttMassReg_ak4Jet3Phi     , "ttMassReg_ak4Jet3Phi/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet3Mass"    , &ttMassReg_ak4Jet3Mass    , "ttMassReg_ak4Jet3Mass/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet3IsB"     , &ttMassReg_ak4Jet3IsB     , "ttMassReg_ak4Jet3IsB/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet3dRL1"    , &ttMassReg_ak4Jet3dRL1    , "ttMassReg_ak4Jet3dRL1/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet3dRL2"    , &ttMassReg_ak4Jet3dRL2    , "ttMassReg_ak4Jet3dRL2/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet3dRAk8_1" , &ttMassReg_ak4Jet3dRAk8_1 , "ttMassReg_ak4Jet3dRAk8_1/F");
 
-  // --- Global & Transverse Baselines ---
-  tree_outMassRegression->Branch("ttMassReg_HT"               , &ttMassReg_HT               , "ttMassReg_HT/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_ST"               , &ttMassReg_ST               , "ttMassReg_ST/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_visMtt"           , &ttMassReg_visMtt           , "ttMassReg_visMtt/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_visPt"            , &ttMassReg_visPt            , "ttMassReg_visPt/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_visMetMtt"        , &ttMassReg_visMetMtt        , "ttMassReg_visMetMtt/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_mT_l1Met"         , &ttMassReg_mT_l1Met         , "ttMassReg_mT_l1Met/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_mT_l2Met"         , &ttMassReg_mT_l2Met         , "ttMassReg_mT_l2Met/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_nPV"              , &ttMassReg_nPV              , "ttMassReg_nPV/I" ) ;
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet4Pt"      , &ttMassReg_ak4Jet4Pt      , "ttMassReg_ak4Jet4Pt/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet4Eta"     , &ttMassReg_ak4Jet4Eta     , "ttMassReg_ak4Jet4Eta/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet4Phi"     , &ttMassReg_ak4Jet4Phi     , "ttMassReg_ak4Jet4Phi/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet4Mass"    , &ttMassReg_ak4Jet4Mass    , "ttMassReg_ak4Jet4Mass/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet4IsB"     , &ttMassReg_ak4Jet4IsB     , "ttMassReg_ak4Jet4IsB/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet4dRL1"    , &ttMassReg_ak4Jet4dRL1    , "ttMassReg_ak4Jet4dRL1/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet4dRL2"    , &ttMassReg_ak4Jet4dRL2    , "ttMassReg_ak4Jet4dRL2/F");
+  tree_outMassRegression->Branch("ttMassReg_ak4Jet4dRAk8_1" , &ttMassReg_ak4Jet4dRAk8_1 , "ttMassReg_ak4Jet4dRAk8_1/F");
 
-  // --- AK4 Jets ---
-  tree_outMassRegression->Branch("ttMassReg_nAk4"             , &ttMassReg_nAk4             , "ttMassReg_nAk4/I" ) ;
-  tree_outMassRegression->Branch("ttMassReg_ak4Jet1Pt"        , &ttMassReg_ak4Jet1Pt        , "ttMassReg_ak4Jet1Pt/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_ak4Jet1Eta"       , &ttMassReg_ak4Jet1Eta       , "ttMassReg_ak4Jet1Eta/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_ak4Jet1Phi"       , &ttMassReg_ak4Jet1Phi       , "ttMassReg_ak4Jet1Phi/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_ak4Jet1Mass"      , &ttMassReg_ak4Jet1Mass      , "ttMassReg_ak4Jet1Mass/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_ak4Jet1Isb"       , &ttMassReg_ak4Jet1Isb       , "ttMassReg_ak4Jet1Isb/O" ) ;
+  // --- MET & Global Hadronic/Transverse Scales ---
+  tree_outMassRegression->Branch("ttMassReg_metPt"          , &ttMassReg_metPt          , "ttMassReg_metPt/F");
+  tree_outMassRegression->Branch("ttMassReg_metPhi"         , &ttMassReg_metPhi         , "ttMassReg_metPhi/F");
+  tree_outMassRegression->Branch("ttMassReg_metSig"         , &ttMassReg_metSig         , "ttMassReg_metSig/F");
+  tree_outMassRegression->Branch("ttMassReg_metL1DPhi"      , &ttMassReg_metL1DPhi      , "ttMassReg_metL1DPhi/F");
+  tree_outMassRegression->Branch("ttMassReg_metL2DPhi"      , &ttMassReg_metL2DPhi      , "ttMassReg_metL2DPhi/F");
+  tree_outMassRegression->Branch("ttMassReg_metParL1"       , &ttMassReg_metParL1       , "ttMassReg_metParL1/F");
+  tree_outMassRegression->Branch("ttMassReg_metParL2"       , &ttMassReg_metParL2       , "ttMassReg_metParL2/F");
+  tree_outMassRegression->Branch("ttMassReg_mT_l1Met"       , &ttMassReg_mT_l1Met       , "ttMassReg_mT_l1Met/F");
+  tree_outMassRegression->Branch("ttMassReg_mT_l2Met"       , &ttMassReg_mT_l2Met       , "ttMassReg_mT_l2Met/F");
+  tree_outMassRegression->Branch("ttMassReg_HT"             , &ttMassReg_HT             , "ttMassReg_HT/F");
+  tree_outMassRegression->Branch("ttMassReg_ST"             , &ttMassReg_ST             , "ttMassReg_ST/F");
+  tree_outMassRegression->Branch("ttMassReg_visMetMtt"      , &ttMassReg_visMetMtt      , "ttMassReg_visMetMtt/F");
 
-  tree_outMassRegression->Branch("ttMassReg_ak4Jet2Pt"        , &ttMassReg_ak4Jet2Pt        , "ttMassReg_ak4Jet2Pt/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_ak4Jet2Eta"       , &ttMassReg_ak4Jet2Eta       , "ttMassReg_ak4Jet2Eta/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_ak4Jet2Phi"       , &ttMassReg_ak4Jet2Phi       , "ttMassReg_ak4Jet2Phi/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_ak4Jet2Mass"      , &ttMassReg_ak4Jet2Mass      , "ttMassReg_ak4Jet2Mass/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_ak4Jet2Isb"       , &ttMassReg_ak4Jet2Isb       , "ttMassReg_ak4Jet2Isb/O" ) ;
+  // --- Kinematic Reconstruction & Solver Outputs ---
+  tree_outMassRegression->Branch("ttMassReg_recoMtt"        , &ttMassReg_recoMtt        , "ttMassReg_recoMtt/F");
+  tree_outMassRegression->Branch("ttMassReg_visMtt"         , &ttMassReg_visMtt         , "ttMassReg_visMtt/F");
+  tree_outMassRegression->Branch("ttMassReg_visPt"          , &ttMassReg_visPt          , "ttMassReg_visPt/F");
+  tree_outMassRegression->Branch("ttMassReg_ttPt"           , &ttMassReg_ttPt           , "ttMassReg_ttPt/F");
+  tree_outMassRegression->Branch("ttMassReg_ttRapidity"     , &ttMassReg_ttRapidity     , "ttMassReg_ttRapidity/F");
+  tree_outMassRegression->Branch("ttMassReg_ttDy"           , &ttMassReg_ttDy           , "ttMassReg_ttDy/F");
+  tree_outMassRegression->Branch("ttMassReg_ttDphi"         , &ttMassReg_ttDphi         , "ttMassReg_ttDphi/F");
+  tree_outMassRegression->Branch("ttMassReg_ttDeta"         , &ttMassReg_ttDeta         , "ttMassReg_ttDeta/F");
+  tree_outMassRegression->Branch("ttMassReg_topJet1Pt"      , &ttMassReg_topJet1Pt      , "ttMassReg_topJet1Pt/F");
+  tree_outMassRegression->Branch("ttMassReg_topJet1Eta"     , &ttMassReg_topJet1Eta     , "ttMassReg_topJet1Eta/F");
+  tree_outMassRegression->Branch("ttMassReg_topJet1Mass"    , &ttMassReg_topJet1Mass    , "ttMassReg_topJet1Mass/F");
+  tree_outMassRegression->Branch("ttMassReg_topJet1PtlFrac" , &ttMassReg_topJet1PtlFrac , "ttMassReg_topJet1PtlFrac/F");
+  tree_outMassRegression->Branch("ttMassReg_topJet1Drlj"    , &ttMassReg_topJet1Drlj    , "ttMassReg_topJet1Drlj/F");
+  tree_outMassRegression->Branch("ttMassReg_topJet2Pt"      , &ttMassReg_topJet2Pt      , "ttMassReg_topJet2Pt/F");
+  tree_outMassRegression->Branch("ttMassReg_topJet2Eta"     , &ttMassReg_topJet2Eta     , "ttMassReg_topJet2Eta/F");
+  tree_outMassRegression->Branch("ttMassReg_topJet2Mass"    , &ttMassReg_topJet2Mass    , "ttMassReg_topJet2Mass/F");
+  tree_outMassRegression->Branch("ttMassReg_topJet2PtlFrac" , &ttMassReg_topJet2PtlFrac , "ttMassReg_topJet2PtlFrac/F");
+  tree_outMassRegression->Branch("ttMassReg_topJet2Drlj"    , &ttMassReg_topJet2Drlj    , "ttMassReg_topJet2Drlj/F");
+  tree_outMassRegression->Branch("ttMassReg_recoTop1Pt"     , &ttMassReg_recoTop1Pt     , "ttMassReg_recoTop1Pt/F");
+  tree_outMassRegression->Branch("ttMassReg_recoTop1Eta"    , &ttMassReg_recoTop1Eta    , "ttMassReg_recoTop1Eta/F");
+  tree_outMassRegression->Branch("ttMassReg_recoTop1Mass"   , &ttMassReg_recoTop1Mass   , "ttMassReg_recoTop1Mass/F");
+  tree_outMassRegression->Branch("ttMassReg_recoTop2Pt"     , &ttMassReg_recoTop2Pt     , "ttMassReg_recoTop2Pt/F");
+  tree_outMassRegression->Branch("ttMassReg_recoTop2Eta"    , &ttMassReg_recoTop2Eta    , "ttMassReg_recoTop2Eta/F");
+  tree_outMassRegression->Branch("ttMassReg_recoTop2Mass"   , &ttMassReg_recoTop2Mass   , "ttMassReg_recoTop2Mass/F");
+  tree_outMassRegression->Branch("ttMassReg_nu1Pt"          , &ttMassReg_nu1Pt          , "ttMassReg_nu1Pt/F");
+  tree_outMassRegression->Branch("ttMassReg_nu2Pt"          , &ttMassReg_nu2Pt          , "ttMassReg_nu2Pt/F");
+  tree_outMassRegression->Branch("ttMassReg_chi2Total"      , &ttMassReg_chi2Total      , "ttMassReg_chi2Total/F");
+  tree_outMassRegression->Branch("ttMassReg_metResMag"      , &ttMassReg_metResMag      , "ttMassReg_metResMag/F");
 
-  tree_outMassRegression->Branch("ttMassReg_ak4Jet3Pt"        , &ttMassReg_ak4Jet3Pt        , "ttMassReg_ak4Jet3Pt/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_ak4Jet3Eta"       , &ttMassReg_ak4Jet3Eta       , "ttMassReg_ak4Jet3Eta/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_ak4Jet3Phi"       , &ttMassReg_ak4Jet3Phi       , "ttMassReg_ak4Jet3Phi/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_ak4Jet3Mass"      , &ttMassReg_ak4Jet3Mass      , "ttMassReg_ak4Jet3Mass/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_ak4Jet3Isb"       , &ttMassReg_ak4Jet3Isb       , "ttMassReg_ak4Jet3Isb/O" ) ;
-
-  // --- 0-Tag Lepton-b Pairing (sentinel -999 for cat 1 & 2) ---
-  tree_outMassRegression->Branch("ttMassReg_mL1B1"            , &ttMassReg_mL1B1            , "ttMassReg_mL1B1/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_mL1B2"            , &ttMassReg_mL1B2            , "ttMassReg_mL1B2/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_mL2B1"            , &ttMassReg_mL2B1            , "ttMassReg_mL2B1/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_mL2B2"            , &ttMassReg_mL2B2            , "ttMassReg_mL2B2/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_dRL1B1"           , &ttMassReg_dRL1B1           , "ttMassReg_dRL1B1/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_dRL1B2"           , &ttMassReg_dRL1B2           , "ttMassReg_dRL1B2/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_dRL2B1"           , &ttMassReg_dRL2B1           , "ttMassReg_dRL2B1/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_dRL2B2"           , &ttMassReg_dRL2B2           , "ttMassReg_dRL2B2/F" ) ;
-
-  // --- Category, Targets & Truth Diagnostics ---
-  tree_outMassRegression->Branch("ttMassReg_category"         , &ttMassReg_category         , "ttMassReg_category/I" ) ;
-  tree_outMassRegression->Branch("ttMassReg_recoMtt"          , &ttMassReg_recoMtt          , "ttMassReg_recoMtt/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_genMtt"           , &ttMassReg_genMtt           , "ttMassReg_genMtt/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_genNu1X"          , &ttMassReg_genNu1X          , "ttMassReg_genNu1X/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_genNu2X"          , &ttMassReg_genNu2X          , "ttMassReg_genNu2X/F" ) ;
-
-  // --- Event Metadata ---
-  tree_outMassRegression->Branch("ttMassReg_weight"           , &ttMassReg_weight           , "ttMassReg_weight/F" ) ;
-  tree_outMassRegression->Branch("ttMassReg_run"              , &ttMassReg_run              , "ttMassReg_run/I" ) ;
-  tree_outMassRegression->Branch("ttMassReg_lumi"             , &ttMassReg_lumi             , "ttMassReg_lumi/I" ) ;
-  tree_outMassRegression->Branch("ttMassReg_event"            , &ttMassReg_event            , "ttMassReg_event/I" ) ;
+  // --- Target & Event Metadata ---
+  tree_outMassRegression->Branch("ttMassReg_genMtt"         , &ttMassReg_genMtt         , "ttMassReg_genMtt/F");
+  tree_outMassRegression->Branch("ttMassReg_weight"         , &ttMassReg_weight         , "ttMassReg_weight/F");
+  tree_outMassRegression->Branch("ttMassReg_run"            , &ttMassReg_run            , "ttMassReg_run/I");
+  tree_outMassRegression->Branch("ttMassReg_lumi"           , &ttMassReg_lumi           , "ttMassReg_lumi/I");
+  tree_outMassRegression->Branch("ttMassReg_event"          , &ttMassReg_event          , "ttMassReg_event/I");
 
   cout<<"Output tree is ready to be used"<<endl;
 }
@@ -419,27 +429,37 @@ void MyAnalysis::inputs(){
 
    // Top-tagging scale factors
    TFile *Sf_topTagEff = new TFile("/groups/mhildret/rgoldouz/run3Analyses/ZprimeToTt/input/Run3Inputs/topTagSF.root");
-   TH1F* htemp1d = (TH1F*)Sf_topTagEff->Get((year + "_M2l_em_1b_jetPt").c_str());
-   Sf_topTagEff_mu_H = (TH1F*)htemp1d->Clone("Sf_topTagEff_mu_H");
-   Sf_topTagEff_mu_H->SetDirectory(0);
-   htemp1d = (TH1F*)Sf_topTagEff->Get((year + "_E2l_em_1b_jetPt").c_str());
-   Sf_topTagEff_ele_H = (TH1F*)htemp1d->Clone("Sf_topTagEff_ele_H");
-   Sf_topTagEff_ele_H->SetDirectory(0);
+   TH1F* htemp1d = (TH1F*)Sf_topTagEff->Get((year + "_h1_MutopTaggingEff").c_str());
+   eff_mutopTag = (TH1F*)htemp1d->Clone("_h1_MutopTaggingEff");
+   eff_mutopTag->SetDirectory(0);
+   htemp1d = (TH1F*)Sf_topTagEff->Get((year + "_h1_EletopTaggingEff").c_str());
+   eff_eletopTag = (TH1F*)htemp1d->Clone("_h1_EletopTaggingEff");
+   eff_eletopTag->SetDirectory(0);
    Sf_topTagEff->Close();
    delete Sf_topTagEff;
 
+
    // Lepton scale factors
    TFile *Sf_lepEff = new TFile("/groups/mhildret/rgoldouz/run3Analyses/ZprimeToTt/input/Run3Inputs/lepSF.root");
-   htemp1d = (TH1F*)Sf_lepEff->Get((year + "_mu_trigger_leptonEffEta").c_str());
-   Sf_muTrigger_H = (TH1F*)htemp1d->Clone("Sf_muTrigger_H");
-   Sf_muTrigger_H->SetDirectory(0);
-   htemp1d = (TH1F*)Sf_lepEff->Get((year + "_mu_dxydz_leptonEffEta").c_str());
-   Sf_muDxydz_H = (TH1F*)htemp1d->Clone("Sf_muDxydz_H");
-   Sf_muDxydz_H->SetDirectory(0);
-   htemp1d = (TH1F*)Sf_lepEff->Get((year + "_ele_iso_leptonEffPt").c_str());
-   Sf_eleIso_H = (TH1F*)htemp1d->Clone("Sf_eleIso_H");
-   Sf_eleIso_H->SetDirectory(0);
-   Sf_lepEff->Close();
+   htemp = (TH2F*)Sf_lepEff->Get((year + "_mu_iso_sf_2d").c_str());
+   Sf_muIso = (TH2F*)htemp->Clone("Sf_muIso_clone");
+   Sf_muIso->SetDirectory(0);
+
+   htemp = (TH2F*)Sf_lepEff->Get((year + "_ele_iso_sf_2d").c_str());
+   Sf_eleIso = (TH2F*)htemp->Clone("Sf_eleIso_clone");
+   Sf_eleIso->SetDirectory(0);   
+
+   htemp = (TH2F*)Sf_lepEff->Get((year + "_mu_trigger_sf_2d").c_str());
+   Sf_muTrigger = (TH2F*)htemp->Clone("Sf_muTrigger_clone");
+   Sf_muTrigger->SetDirectory(0);
+
+   htemp = (TH2F*)Sf_lepEff->Get((year + "_ele_triggerUnseeded_sf_2d").c_str());
+   Sf_eleTriggerUnseeded = (TH2F*)htemp->Clone("Sf_eleTriggerUnseeded_clone");
+   Sf_eleTriggerUnseeded->SetDirectory(0);
+
+   htemp = (TH2F*)Sf_lepEff->Get((year + "_ele_triggerSingle_sf_2d").c_str());
+   Sf_eleTriggerSingle = (TH2F*)htemp->Clone("Sf_eleTriggerSingle_clone");
+   Sf_eleTriggerSingle->SetDirectory(0);
    delete Sf_lepEff;
 
 //
@@ -852,7 +872,8 @@ void MyAnalysis::inputs(){
     pu_mc_ext->SetDirectory(0);
     delete htemp1D;
     f_pu->Close();
-
+    onnxTopTagEle_ = std::make_unique<OnnxTopTagger>("/groups/mhildret/rgoldouz/run3Analyses/ZprimeToTt/ML/models_topTag/topTag_ele.onnx");
+    onnxTopTagMu_ = std::make_unique<OnnxTopTagger>("/groups/mhildret/rgoldouz/run3Analyses/ZprimeToTt/ML/models_topTag/topTag_mu.onnx");
 
   }  
 	  

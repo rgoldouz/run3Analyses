@@ -19,8 +19,9 @@ struct TagProbePair {
     bool isValid = false;
 };
 
-double blPt[]={50, 60, 120, 200, 450,800};
+double blPt[]={20,30, 40, 50, 80, 120, 300, 800};
 double blEta[]={-2.5,-2.1,-1.7,-1.2,-0.9,0.0,0.9,1.2,1.7,2.1,2.5};
+double blEta2d[]={-2.5,-1.7,-0.9,0,0.9,1.7,2.5};
 double blMz[]={70.0, 71.0256, 72.0513, 73.0769, 74.1026, 75.1282, 76.1538, 77.1795, 78.2051, 79.2308,80.2564, 81.2821, 82.3077, 83.3333, 84.3590, 85.3846, 86.4103, 87.4359, 88.4615, 89.4872,90.5128, 91.5385, 92.5641, 93.5897, 94.6154, 95.6410, 96.6667, 97.6923, 98.7179, 99.7436,100.7692, 101.7949, 102.8205, 103.8462, 104.8718, 105.8974, 106.9231, 107.9487, 108.9744, 110.0};
 const std::map<TString, std::tuple<int, int, const double*>> MyAnalysis::varsleptonEff =
 {
@@ -31,7 +32,7 @@ const std::map<TString, std::tuple<int, int, const double*>> MyAnalysis::varslep
 
 const std::map<TString, std::tuple<int, int, const double*,int, const double*>> MyAnalysis::vars2DleptonEff =
 {
- {"leptonEffPtEta",                     {0,       sizeof(blPt)/sizeof(double) - 1, blPt,sizeof(blEta)/sizeof(double) - 1, blEta}},
+ {"leptonEffPtEta",                     {0,       sizeof(blPt)/sizeof(double) - 1, blPt,sizeof(blEta2d)/sizeof(double) - 1, blEta2d}},
  }; 
 
 void MyAnalysis::leptonEffAnalysis_init(){
@@ -111,7 +112,7 @@ bool MyAnalysis::leptonEffAnalysis_isTagMu(int l){
 }
 
 bool MyAnalysis::leptonEffAnalysis_isTagEle(int l){
-  if(Electron_pt_corr[l] <35 || abs(Electron_eta[l])>1.44 || Electron_cutBased[l]<4) return 0;
+  if(Electron_pt_corr[l] <32 || abs(Electron_eta[l])>1.44 || Electron_cutBased[l]<4) return 0;
   int ProbeMatchedTO=-1;
   for(int j=0;j<nTrigObj;j++){
     if (abs(TrigObj_id[j])  != 11 ) continue;
@@ -119,7 +120,7 @@ bool MyAnalysis::leptonEffAnalysis_isTagEle(int l){
     if(tag_objDR<0.1) ProbeMatchedTO=j ;
   }
   if(ProbeMatchedTO<0) return false;
-  if(TrigObj_l1pt[ProbeMatchedTO]<30) return false;
+  if(TrigObj_l1pt[ProbeMatchedTO]<32) return false;
   if(abs(TrigObj_id[ProbeMatchedTO])==11  && ((TrigObj_filterBits[ProbeMatchedTO] >> 1) & 1)) return true;
   return false;
 }
@@ -158,7 +159,7 @@ void MyAnalysis::leptonEffAnalysis_analysis(float weight){
        if (i == j) continue; // Tag and probe must be distinct objects
        // --- Probe Requirements ---
        // Loose baseline acceptance
-       if (Electron_pt_corr[j] <= 50.0 || std::abs(Electron_eta[j]) >= 2.5) continue;
+       if (Electron_pt_corr[j] <= 30.0 || std::abs(Electron_eta[j]) >= 2.5) continue;
        // Opposite charge selection
        if (Electron_charge[i] * Electron_charge[j] >= 0) continue;
        // --- Pair Invariant Mass ---
@@ -167,7 +168,7 @@ void MyAnalysis::leptonEffAnalysis_analysis(float weight){
        probe.SetPtEtaPhiM(Electron_pt_corr[j], Electron_eta[j], Electron_phi[j], Electron_mass[j]);
        double pairMass = (tag + probe).M();
        // Z-mass window check (60 - 120 GeV)
-       if (pairMass < 60.0 || pairMass > 120.0) continue;
+       if (pairMass < 76.0 || pairMass > 115.0) continue;
        // Select pair closest to the Z pole mass
        massDiff = std::abs(pairMass - Z_MASS);
        if (massDiff < minMassDiffEle) {
@@ -190,7 +191,7 @@ void MyAnalysis::leptonEffAnalysis_analysis(float weight){
       for (unsigned int j = 0; j < nMuon; ++j) {
         if (i == j) continue; // Tag and probe must be distinct objects
         // Loose baseline acceptance
-        if (Muon_pt[j] <= 50.0 || std::abs(Muon_eta[j]) >= 2.4) continue;
+        if (Muon_pt[j] <= 30.0 || std::abs(Muon_eta[j]) >= 2.4) continue;
         // Opposite charge selection
         if (Muon_charge[i] * Muon_charge[j] >= 0) continue;
         // --- Pair Invariant Mass ---
@@ -199,7 +200,7 @@ void MyAnalysis::leptonEffAnalysis_analysis(float weight){
         probe.SetPtEtaPhiM(Muon_pt[j], Muon_eta[j], Muon_phi[j], Muon_mass[j]);
         double pairMass = (tag + probe).M();
         // Z-mass window check (60 - 120 GeV)
-        if (pairMass < 60.0 || pairMass > 120.0) continue;
+        if (pairMass < 76.0 || pairMass > 115.0) continue;
         // Select pair closest to the Z pole mass
         massDiff = std::abs(pairMass - Z_MASS);
         if (massDiff < minMassDiffMu) {
@@ -221,41 +222,84 @@ void MyAnalysis::leptonEffAnalysis_analysis(float weight){
        float tag_objDR=dR(Electron_eta[p],  Electron_phi[p], TrigObj_eta[j], TrigObj_phi[j]);
        if(tag_objDR<0.1) ProbeMatchedTO=j ;
      }
-     if(Electron_mvaNoIso_WP90[p]){
-	 HistsleptonEff[getVecPos(leptonEffType,"ele_triggerSeeded_den")][vInd(varsleptonEff,"leptonEffPt")]->Fill(Electron_pt_corr[p], wgt);
-	 HistsleptonEff[getVecPos(leptonEffType,"ele_triggerSeeded_den")][vInd(varsleptonEff,"leptonEffEta")]->Fill(Electron_eta[p], wgt);
-	 HistsleptonEff[getVecPos(leptonEffType,"ele_triggerSeeded_den")][vInd(varsleptonEff,"leptonEffMll")]->Fill(bestPairEle.mass, wgt);
-	 HistsleptonEff[getVecPos(leptonEffType,"ele_triggerUnseeded_den")][vInd(varsleptonEff,"leptonEffPt")]->Fill(Electron_pt_corr[p], wgt);
-         HistsleptonEff[getVecPos(leptonEffType,"ele_triggerUnseeded_den")][vInd(varsleptonEff,"leptonEffEta")]->Fill(Electron_eta[p], wgt);
-         HistsleptonEff[getVecPos(leptonEffType,"ele_triggerUnseeded_den")][vInd(varsleptonEff,"leptonEffMll")]->Fill(bestPairEle.mass, wgt);
-	 HistsleptonEff[getVecPos(leptonEffType,"ele_iso_den")][vInd(varsleptonEff,"leptonEffPt")]->Fill(Electron_pt_corr[p], wgt);
-         HistsleptonEff[getVecPos(leptonEffType,"ele_iso_den")][vInd(varsleptonEff,"leptonEffEta")]->Fill(Electron_eta[p], wgt);
-         HistsleptonEff[getVecPos(leptonEffType,"ele_iso_den")][vInd(varsleptonEff,"leptonEffMll")]->Fill(bestPairEle.mass, wgt);
-         Hists2DleptonEff[getVecPos(leptonEffType,"ele_triggerSeeded_den")][0]->Fill(Electron_pt_corr[p], Electron_eta[p], wgt);
-         Hists2DleptonEff[getVecPos(leptonEffType,"ele_triggerUnseeded_den")][0]->Fill(Electron_pt_corr[p], Electron_eta[p], wgt);	 
-	 Hists2DleptonEff[getVecPos(leptonEffType,"ele_iso_den")][0]->Fill(Electron_pt_corr[p], Electron_eta[p], wgt);
 
+     bool pass2dIso = false;
+     bool jetlepfail = false;
+
+     TLorentzVector p4_lep;
+     p4_lep.SetPtEtaPhiM(Electron_pt_corr[p], Electron_eta[p], Electron_phi[p], Electron_mass[p]);
+
+     for (int k = 0; k < nJet; ++k) {
+       if (std::fabs(Jet_eta[k]) >= 2.4 || !passAK4PuppiJetID(Jet_neHEF[k],Jet_neEmEF[k],Jet_nConstituents[k],Jet_chHEF[k],Jet_chMultiplicity[k],Jet_muEF[k],Jet_chEmEF[k])) continue;
+
+       TLorentzVector p4_jet;
+       p4_jet.SetPtEtaPhiM(Jet_pt_corr[k], Jet_eta[k], Jet_phi[k], Jet_mass[k]);
+
+       if (p4_lep.DeltaR(p4_jet) < 0.4) {
+         // Subtract the lepton itself so an isolated lepton's own PF jet is ignored
+         if (p4_jet.E() <= p4_lep.E()) continue;
+         p4_jet -= p4_lep;
+         if (p4_jet.Pt() > 15.0) {
+           jetlepfail = true;
+         }
+       }
      }
 
-     if(Electron_mvaNoIso_WP90[p] && ProbeMatchedTO>=0 && ((TrigObj_filterBits[ProbeMatchedTO] >> 15) & 1)){
+     if (Electron_jetPtRelv2[p] > 25.0 || !jetlepfail) {
+       pass2dIso = true;
+     }
+     bool triggerPassSingle  = (((TrigObj_filterBits[ProbeMatchedTO] >> 1) & 1) || ((TrigObj_filterBits[ProbeMatchedTO] >> 12) & 1));
+     bool triggerPassUnSeeded  = (((TrigObj_filterBits[ProbeMatchedTO] >> 1) & 1) || ((TrigObj_filterBits[ProbeMatchedTO] >> 16) & 1) || ((TrigObj_filterBits[ProbeMatchedTO] >> 12) & 1));
+     bool triggerPassSeeded  = (((TrigObj_filterBits[ProbeMatchedTO] >> 1) & 1) || ((TrigObj_filterBits[ProbeMatchedTO] >> 15) & 1) || ((TrigObj_filterBits[ProbeMatchedTO] >> 12) & 1));
+     ///electron trigger scale factor
+     if(Electron_mvaNoIso_WP90[p]){
+       HistsleptonEff[getVecPos(leptonEffType,"ele_triggerSeeded_den")][vInd(varsleptonEff,"leptonEffPt")]->Fill(Electron_pt_corr[p], wgt);
+       HistsleptonEff[getVecPos(leptonEffType,"ele_triggerSeeded_den")][vInd(varsleptonEff,"leptonEffEta")]->Fill(Electron_eta[p], wgt);
+       HistsleptonEff[getVecPos(leptonEffType,"ele_triggerSeeded_den")][vInd(varsleptonEff,"leptonEffMll")]->Fill(bestPairEle.mass, wgt);
+       HistsleptonEff[getVecPos(leptonEffType,"ele_triggerUnseeded_den")][vInd(varsleptonEff,"leptonEffPt")]->Fill(Electron_pt_corr[p], wgt);
+       HistsleptonEff[getVecPos(leptonEffType,"ele_triggerUnseeded_den")][vInd(varsleptonEff,"leptonEffEta")]->Fill(Electron_eta[p], wgt);
+       HistsleptonEff[getVecPos(leptonEffType,"ele_triggerUnseeded_den")][vInd(varsleptonEff,"leptonEffMll")]->Fill(bestPairEle.mass, wgt);
+       HistsleptonEff[getVecPos(leptonEffType,"ele_triggerSingle_den")][vInd(varsleptonEff,"leptonEffPt")]->Fill(Electron_pt_corr[p], wgt);
+       HistsleptonEff[getVecPos(leptonEffType,"ele_triggerSingle_den")][vInd(varsleptonEff,"leptonEffEta")]->Fill(Electron_eta[p], wgt);
+       HistsleptonEff[getVecPos(leptonEffType,"ele_triggerSingle_den")][vInd(varsleptonEff,"leptonEffMll")]->Fill(bestPairEle.mass, wgt);
+       Hists2DleptonEff[getVecPos(leptonEffType,"ele_triggerSeeded_den")][0]->Fill(Electron_pt_corr[p], Electron_eta[p], wgt);
+       Hists2DleptonEff[getVecPos(leptonEffType,"ele_triggerUnseeded_den")][0]->Fill(Electron_pt_corr[p], Electron_eta[p], wgt);	 
+       Hists2DleptonEff[getVecPos(leptonEffType,"ele_triggerSingle_den")][0]->Fill(Electron_pt_corr[p], Electron_eta[p], wgt);
+
+       if(ProbeMatchedTO>=0 && triggerPassSeeded){
          HistsleptonEff[getVecPos(leptonEffType,"ele_triggerSeeded_num")][vInd(varsleptonEff,"leptonEffPt")]->Fill(Electron_pt_corr[p], wgt);
          HistsleptonEff[getVecPos(leptonEffType,"ele_triggerSeeded_num")][vInd(varsleptonEff,"leptonEffEta")]->Fill(Electron_eta[p], wgt);
          HistsleptonEff[getVecPos(leptonEffType,"ele_triggerSeeded_num")][vInd(varsleptonEff,"leptonEffMll")]->Fill(bestPairEle.mass, wgt);	     
          Hists2DleptonEff[getVecPos(leptonEffType,"ele_triggerSeeded_num")][0]->Fill(Electron_pt_corr[p], Electron_eta[p], wgt);
-     }
-     if(Electron_mvaNoIso_WP90[p] && ProbeMatchedTO>=0 && ((TrigObj_filterBits[ProbeMatchedTO] >> 16) & 1)){
+       }
+       if(ProbeMatchedTO>=0 && triggerPassUnSeeded){
          HistsleptonEff[getVecPos(leptonEffType,"ele_triggerUnseeded_num")][vInd(varsleptonEff,"leptonEffPt")]->Fill(Electron_pt_corr[p], wgt);
          HistsleptonEff[getVecPos(leptonEffType,"ele_triggerUnseeded_num")][vInd(varsleptonEff,"leptonEffEta")]->Fill(Electron_eta[p], wgt);
          HistsleptonEff[getVecPos(leptonEffType,"ele_triggerUnseeded_num")][vInd(varsleptonEff,"leptonEffMll")]->Fill(bestPairEle.mass, wgt);
-	 Hists2DleptonEff[getVecPos(leptonEffType,"ele_triggerUnseeded_num")][0]->Fill(Electron_pt_corr[p],Electron_eta[p], wgt);
-     }
-     if(Electron_mvaNoIso_WP90[p] && Electron_miniPFRelIso_all[p] < 0.2){
+         Hists2DleptonEff[getVecPos(leptonEffType,"ele_triggerUnseeded_num")][0]->Fill(Electron_pt_corr[p],Electron_eta[p], wgt);
+       }
+       if(ProbeMatchedTO>=0 && triggerPassSingle){
+         HistsleptonEff[getVecPos(leptonEffType,"ele_triggerSingle_num")][vInd(varsleptonEff,"leptonEffPt")]->Fill(Electron_pt_corr[p], wgt);
+         HistsleptonEff[getVecPos(leptonEffType,"ele_triggerSingle_num")][vInd(varsleptonEff,"leptonEffEta")]->Fill(Electron_eta[p], wgt);
+         HistsleptonEff[getVecPos(leptonEffType,"ele_triggerSingle_num")][vInd(varsleptonEff,"leptonEffMll")]->Fill(bestPairEle.mass, wgt);
+         Hists2DleptonEff[getVecPos(leptonEffType,"ele_triggerSingle_num")][0]->Fill(Electron_pt_corr[p],Electron_eta[p], wgt);
+       }
+     }   
+
+     if(Electron_mvaNoIso_WP90[p] && ProbeMatchedTO>=0 && triggerPassUnSeeded){
+       HistsleptonEff[getVecPos(leptonEffType,"ele_iso_den")][vInd(varsleptonEff,"leptonEffPt")]->Fill(Electron_pt_corr[p], wgt);
+       HistsleptonEff[getVecPos(leptonEffType,"ele_iso_den")][vInd(varsleptonEff,"leptonEffEta")]->Fill(Electron_eta[p], wgt);
+       HistsleptonEff[getVecPos(leptonEffType,"ele_iso_den")][vInd(varsleptonEff,"leptonEffMll")]->Fill(bestPairEle.mass, wgt);
+       Hists2DleptonEff[getVecPos(leptonEffType,"ele_iso_den")][0]->Fill(Electron_pt_corr[p], Electron_eta[p], wgt);
+
+       if(pass2dIso){
          HistsleptonEff[getVecPos(leptonEffType,"ele_iso_num")][vInd(varsleptonEff,"leptonEffPt")]->Fill(Electron_pt_corr[p], wgt);
          HistsleptonEff[getVecPos(leptonEffType,"ele_iso_num")][vInd(varsleptonEff,"leptonEffEta")]->Fill(Electron_eta[p], wgt);
          HistsleptonEff[getVecPos(leptonEffType,"ele_iso_num")][vInd(varsleptonEff,"leptonEffMll")]->Fill(bestPairEle.mass, wgt);
          Hists2DleptonEff[getVecPos(leptonEffType,"ele_iso_num")][0]->Fill(Electron_pt_corr[p],Electron_eta[p], wgt);
-     }	 
-  }
+       }
+     }       
+   }
 
    if(bestPairMu.isValid){
      p=bestPairMu.probeIdx;
@@ -265,42 +309,72 @@ void MyAnalysis::leptonEffAnalysis_analysis(float weight){
        float tag_objDR=dR(Muon_eta[p],  Muon_phi[p], TrigObj_eta[j], TrigObj_phi[j]);
        if(tag_objDR<0.1) ProbeMatchedTO=j ;
      }
-     if(Muon_highPtId[p]>0){
-         HistsleptonEff[getVecPos(leptonEffType,"mu_dxydz_den")][vInd(varsleptonEff,"leptonEffPt")]->Fill(Muon_pt[p], wgt);
-         HistsleptonEff[getVecPos(leptonEffType,"mu_dxydz_den")][vInd(varsleptonEff,"leptonEffEta")]->Fill(Muon_eta[p], wgt);
-         HistsleptonEff[getVecPos(leptonEffType,"mu_dxydz_den")][vInd(varsleptonEff,"leptonEffMll")]->Fill(bestPairMu.mass, wgt);
-	 Hists2DleptonEff[getVecPos(leptonEffType,"mu_dxydz_den")][0]->Fill(Muon_pt[p], Muon_eta[p], wgt);
+     bool pass2dIso = false;
+     bool jetlepfail = false;
+ 
+     TLorentzVector p4_lep;
+     p4_lep.SetPtEtaPhiM(Muon_pt[p], Muon_eta[p], Muon_phi[p], Muon_mass[p]);
+ 
+     for (int k = 0; k < nJet; ++k) {
+       if (std::fabs(Jet_eta[k]) >= 2.4 || !passAK4PuppiJetID(Jet_neHEF[k],Jet_neEmEF[k],Jet_nConstituents[k],Jet_chHEF[k],Jet_chMultiplicity[k],Jet_muEF[k],Jet_chEmEF[k])) continue;
+ 
+       TLorentzVector p4_jet;
+       p4_jet.SetPtEtaPhiM(Jet_pt_corr[k], Jet_eta[k], Jet_phi[k], Jet_mass[k]);
+ 
+       if (p4_lep.DeltaR(p4_jet) < 0.4) {
+         // Subtract the lepton itself so an isolated lepton's own PF jet is ignored
+         if (p4_jet.E() <= p4_lep.E()) continue;
+         p4_jet -= p4_lep;
+         if (p4_jet.Pt() > 15.0) {
+           jetlepfail = true;
+         }
+       }
      }
-     if(Muon_highPtId[p]>0 && abs(Muon_dxy[p])<0.005 && abs(Muon_dz[p])<0.01){
+ 
+     if (Muon_jetPtRelv2[p] > 25.0 || !jetlepfail) {
+       pass2dIso = true;
+     }
+   
+     bool trigger = (((TrigObj_filterBits[ProbeMatchedTO] >> 1) & 1) || ((TrigObj_filterBits[ProbeMatchedTO] >> 10) & 1) || ((TrigObj_filterBits[ProbeMatchedTO] >> 11) & 1)); 
+     //muon dxy-dz cut
+     if(Muon_highPtId[p]>0){
+       HistsleptonEff[getVecPos(leptonEffType,"mu_dxydz_den")][vInd(varsleptonEff,"leptonEffPt")]->Fill(Muon_pt[p], wgt);
+       HistsleptonEff[getVecPos(leptonEffType,"mu_dxydz_den")][vInd(varsleptonEff,"leptonEffEta")]->Fill(Muon_eta[p], wgt);
+       HistsleptonEff[getVecPos(leptonEffType,"mu_dxydz_den")][vInd(varsleptonEff,"leptonEffMll")]->Fill(bestPairMu.mass, wgt);
+       Hists2DleptonEff[getVecPos(leptonEffType,"mu_dxydz_den")][0]->Fill(Muon_pt[p], Muon_eta[p], wgt);
+       if(abs(Muon_dxy[p])<0.05 && abs(Muon_dz[p])<0.1){
          HistsleptonEff[getVecPos(leptonEffType,"mu_dxydz_num")][vInd(varsleptonEff,"leptonEffPt")]->Fill(Muon_pt[p], wgt);
          HistsleptonEff[getVecPos(leptonEffType,"mu_dxydz_num")][vInd(varsleptonEff,"leptonEffEta")]->Fill(Muon_eta[p], wgt);
          HistsleptonEff[getVecPos(leptonEffType,"mu_dxydz_num")][vInd(varsleptonEff,"leptonEffMll")]->Fill(bestPairMu.mass, wgt);	  
          Hists2DleptonEff[getVecPos(leptonEffType,"mu_dxydz_num")][0]->Fill(Muon_pt[p], Muon_eta[p], wgt);	 
+       }
      }
-     if(Muon_highPtId[p]>0 && abs(Muon_dxy[p])<0.005 && abs(Muon_dz[p])<0.01){
-         HistsleptonEff[getVecPos(leptonEffType,"mu_trigger_den")][vInd(varsleptonEff,"leptonEffPt")]->Fill(Muon_pt[p], wgt);
-         HistsleptonEff[getVecPos(leptonEffType,"mu_trigger_den")][vInd(varsleptonEff,"leptonEffEta")]->Fill(Muon_eta[p], wgt);
-         HistsleptonEff[getVecPos(leptonEffType,"mu_trigger_den")][vInd(varsleptonEff,"leptonEffMll")]->Fill(bestPairMu.mass, wgt);
-	 HistsleptonEff[getVecPos(leptonEffType,"mu_iso_den")][vInd(varsleptonEff,"leptonEffPt")]->Fill(Muon_pt[p], wgt);
-         HistsleptonEff[getVecPos(leptonEffType,"mu_iso_den")][vInd(varsleptonEff,"leptonEffEta")]->Fill(Muon_eta[p], wgt);
-         HistsleptonEff[getVecPos(leptonEffType,"mu_iso_den")][vInd(varsleptonEff,"leptonEffMll")]->Fill(bestPairMu.mass, wgt);
-	 Hists2DleptonEff[getVecPos(leptonEffType,"mu_trigger_den")][0]->Fill(Muon_pt[p], Muon_eta[p], wgt);
-	 Hists2DleptonEff[getVecPos(leptonEffType,"mu_iso_den")][0]->Fill(Muon_pt[p], Muon_eta[p], wgt);
-     }
-     if(Muon_highPtId[p]>0 && abs(Muon_dxy[p])<0.005 && abs(Muon_dz[p])<0.01 && ProbeMatchedTO>=0 && (((TrigObj_filterBits[ProbeMatchedTO] >> 10) & 1) || ((TrigObj_filterBits[ProbeMatchedTO] >> 11) & 1))){
+     //muon trigger SF  
+     if(Muon_highPtId[p]>0 && abs(Muon_dxy[p])<0.05 && abs(Muon_dz[p])<0.1){
+       HistsleptonEff[getVecPos(leptonEffType,"mu_trigger_den")][vInd(varsleptonEff,"leptonEffPt")]->Fill(Muon_pt[p], wgt);
+       HistsleptonEff[getVecPos(leptonEffType,"mu_trigger_den")][vInd(varsleptonEff,"leptonEffEta")]->Fill(Muon_eta[p], wgt);
+       HistsleptonEff[getVecPos(leptonEffType,"mu_trigger_den")][vInd(varsleptonEff,"leptonEffMll")]->Fill(bestPairMu.mass, wgt);
+       Hists2DleptonEff[getVecPos(leptonEffType,"mu_trigger_den")][0]->Fill(Muon_pt[p], Muon_eta[p], wgt);
+       if(ProbeMatchedTO>=0 && trigger){
          HistsleptonEff[getVecPos(leptonEffType,"mu_trigger_num")][vInd(varsleptonEff,"leptonEffPt")]->Fill(Muon_pt[p], wgt);
          HistsleptonEff[getVecPos(leptonEffType,"mu_trigger_num")][vInd(varsleptonEff,"leptonEffEta")]->Fill(Muon_eta[p], wgt);
          HistsleptonEff[getVecPos(leptonEffType,"mu_trigger_num")][vInd(varsleptonEff,"leptonEffMll")]->Fill(bestPairMu.mass, wgt);
 	 Hists2DleptonEff[getVecPos(leptonEffType,"mu_trigger_num")][0]->Fill(Muon_pt[p], Muon_eta[p], wgt);
+       }	 
      }
-     if(Muon_highPtId[p]>0 && abs(Muon_dxy[p])<0.005 && abs(Muon_dz[p])<0.01 && Muon_tkIsoId[p] >= 1){
+     //muon iso
+     if(Muon_highPtId[p]>0 && abs(Muon_dxy[p])<0.05 && abs(Muon_dz[p])<0.1 && trigger){
+       HistsleptonEff[getVecPos(leptonEffType,"mu_iso_den")][vInd(varsleptonEff,"leptonEffPt")]->Fill(Muon_pt[p], wgt);
+       HistsleptonEff[getVecPos(leptonEffType,"mu_iso_den")][vInd(varsleptonEff,"leptonEffEta")]->Fill(Muon_eta[p], wgt);
+       HistsleptonEff[getVecPos(leptonEffType,"mu_iso_den")][vInd(varsleptonEff,"leptonEffMll")]->Fill(bestPairMu.mass, wgt);
+       Hists2DleptonEff[getVecPos(leptonEffType,"mu_iso_den")][0]->Fill(Muon_pt[p], Muon_eta[p], wgt);
+       if(pass2dIso){
          HistsleptonEff[getVecPos(leptonEffType,"mu_iso_num")][vInd(varsleptonEff,"leptonEffPt")]->Fill(Muon_pt[p], wgt);
          HistsleptonEff[getVecPos(leptonEffType,"mu_iso_num")][vInd(varsleptonEff,"leptonEffEta")]->Fill(Muon_eta[p], wgt);
          HistsleptonEff[getVecPos(leptonEffType,"mu_iso_num")][vInd(varsleptonEff,"leptonEffMll")]->Fill(bestPairMu.mass, wgt);
          Hists2DleptonEff[getVecPos(leptonEffType,"mu_iso_num")][0]->Fill(Muon_pt[p], Muon_eta[p], wgt);
-    }	 
+       }	 
+    }
   }
-
-}
-  
+}  
 

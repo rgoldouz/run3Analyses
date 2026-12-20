@@ -14,53 +14,79 @@ RecoTTOutput MyAnalysis::recoTT(
     RecoTTOutput out;
     TLorentzVector jet1, jet2;
 
-    // --- Category 0: Resolved (m_llbb) ---
+    // --- Topology 0: No top-tagged AK8 jets (2b0j, 1b0j, 1j0t, 2j0t) ---
     if (ntjet == 0) {
         for (const auto* j : jets04) {
-            if (!j->btagM_) continue;
+            if (!j->btagL_) continue;
             if (!out.bjet1) out.bjet1 = j;
             else { out.bjet2 = j; break; }
         }
-        if (!out.bjet1 || !out.bjet2) return out;
+        // Fallback for 1b0j (or 0-bjet): fill missing jet slots with leading remaining AK4 jets
+        for (const auto* j : jets04) {
+            if (j == out.bjet1 || j == out.bjet2) continue;
+            if (!out.bjet1) out.bjet1 = j;
+            else if (!out.bjet2) { out.bjet2 = j; break; }
+        }
+        if (!out.bjet1) return out;
 
         out.pairedLep1 = l1->p4_;
         out.pairedLep2 = l2->p4_;
 
-        if (deltaR(l1->eta_, l1->phi_, out.bjet1->eta_, out.bjet1->phi_) <
-            deltaR(l1->eta_, l1->phi_, out.bjet2->eta_, out.bjet2->phi_)) {
-            out.visTop1 = out.pairedLep1 + out.bjet1->p4_;
-            out.visTop2 = out.pairedLep2 + out.bjet2->p4_;
+        if (out.bjet2) {
+            // Pair leptons with b-jets minimizing max(m_lb)
+            double maxM_11_22 = std::max((out.pairedLep1 + out.bjet1->p4_).M(),
+                                         (out.pairedLep2 + out.bjet2->p4_).M());
+            double maxM_12_21 = std::max((out.pairedLep1 + out.bjet2->p4_).M(),
+                                         (out.pairedLep2 + out.bjet1->p4_).M());
+            if (maxM_11_22 <= maxM_12_21) {
+                out.visTop1 = out.pairedLep1 + out.bjet1->p4_;
+                out.visTop2 = out.pairedLep2 + out.bjet2->p4_;
+            } else {
+                out.visTop1 = out.pairedLep1 + out.bjet2->p4_;
+                out.visTop2 = out.pairedLep2 + out.bjet1->p4_;
+            }
         } else {
-            out.visTop1 = out.pairedLep1 + out.bjet2->p4_;
-            out.visTop2 = out.pairedLep2 + out.bjet1->p4_;
+            out.visTop1 = out.pairedLep1 + out.bjet1->p4_;
+            out.visTop2 = out.pairedLep2;
         }
-        out.recoTop1 = out.visTop1;
-        out.recoTop2 = out.visTop2;
+
+        out.solver = solveNeutrinosChi2(
+            out.pairedLep1, out.pairedLep2, out.visTop1, out.visTop2,
+            metPt * std::cos(metPhi), metPt * std::sin(metPhi)
+        );
+        out.recoTop1 = out.solver.ok ? (out.visTop1 + out.solver.nu1) : out.visTop1;
+        out.recoTop2 = out.solver.ok ? (out.visTop2 + out.solver.nu2) : out.visTop2;
         out.mass = (out.recoTop1 + out.recoTop2).M();
     }
-    // --- Category 1: Semi-boosted (1 AK8 top + 1 iso lep + 1 AK4 b-jet) ---
+    // --- Topology 1: Semi-boosted (1 AK8 top + 1 iso lep + best AK4 jet; 1j1t, 2j1t) ---
     else if (ntjet == 1) {
         bool isl1lep1 = false;
         for (const auto* jet : jets08) {
             if (jet->lepFlavor_ > 0 && jet->istop(jet->topTagBDT_, year)) {
                 out.ak8Jet1 = jet;
                 jet1 = jet->p4_;
-                out.pairedLep1 = (*selectedNonIsoLeptons)[jet->selectedLepIndex_]->p4_;
-		const auto* matchedLep = (*selectedNonIsoLeptons)[jet->selectedLepIndex_];
+                const auto* matchedLep = (*selectedNonIsoLeptons)[jet->selectedLepIndex_];
+                out.pairedLep1 = matchedLep->p4_;
                 isl1lep1 = (l1->lep_ == matchedLep->lep_ && l1->indice_ == matchedLep->indice_);
                 break;
             }
         }
+        if (!out.ak8Jet1) return out;
+
+        // Priority: btagM -> btagL -> leading AK4 jet outside dR > 0.8 of the AK8 top
+        const jet_candidate* bestM = nullptr;
+        const jet_candidate* bestL = nullptr;
+        const jet_candidate* bestAny = nullptr;
         for (const auto* j : jets04) {
-            if (!j->btagM_) continue;
             if (deltaR(j->eta_, j->phi_, jet1.Eta(), jet1.Phi()) < 0.8) continue;
-            out.bjet2 = j;
-            break;
+            if (!bestAny) bestAny = j;
+            if (j->btagL_ && !bestL) bestL = j;
+            if (j->btagM_ && !bestM) { bestM = j; break; }
         }
-        if (!out.ak8Jet1 || !out.bjet2) return out;
+        out.bjet2 = bestM ? bestM : (bestL ? bestL : bestAny);
 
         out.pairedLep2 = isl1lep1 ? l2->p4_ : l1->p4_;
-        jet2 = out.bjet2->p4_ + out.pairedLep2;
+        jet2 = out.bjet2 ? (out.bjet2->p4_ + out.pairedLep2) : out.pairedLep2;
 
         out.visTop1 = jet1;
         out.visTop2 = jet2;
@@ -72,8 +98,8 @@ RecoTTOutput MyAnalysis::recoTT(
         out.recoTop2 = out.solver.ok ? (jet2 + out.solver.nu2) : out.visTop2;
         out.mass = (out.recoTop1 + out.recoTop2).M();
     }
-    // --- Category 2: Fully boosted (2 AK8 tops) ---
-    else if (ntjet == 2) {
+    // --- Topology 2: Fully boosted (2 AK8 tops; 2j2t) ---
+    else if (ntjet >= 2) {
         for (const auto* jet : jets08) {
             if (jet->lepFlavor_ > 0 && jet->istop(jet->topTagBDT_, year)) {
                 if (!out.ak8Jet1) {
@@ -107,45 +133,61 @@ RecoTTOutput MyAnalysis::recoTT(
 void MyAnalysis::resetMassRegVars() {
     const float S = -999.0f;
 
-    ttMassReg_lep1Pt = S; ttMassReg_lep1Eta = S; ttMassReg_lep1Phi = S; ttMassReg_lep1InJet = false;
-    ttMassReg_lep2Pt = S; ttMassReg_lep2Eta = S; ttMassReg_lep2Phi = S; ttMassReg_lep2InJet = false;
-    ttMassReg_llDr = S;
+    ttMassReg_inRegion = false;
+    ttMassReg_regionId = -1;
 
-    ttMassReg_topJet1Pt = S; ttMassReg_topJet1Eta = S; ttMassReg_topJet1Phi = S; ttMassReg_topJet1Mass = S;
-    ttMassReg_topJet1PtlFrac = S; ttMassReg_topJet1Drlj = S; 
-    ttMassReg_topJet2Pt = S; ttMassReg_topJet2Eta = S; ttMassReg_topJet2Phi = S; ttMassReg_topJet2Mass = S;
-    ttMassReg_topJet2PtlFrac = S; ttMassReg_topJet2Drlj = S; 
+    ttMassReg_nAk8    = -999;
+    ttMassReg_nTopTag = -999;
+    ttMassReg_nAk4    = -999;
+    ttMassReg_nBTag   = -999;
+    ttMassReg_nPV     = -999;
+
+    ttMassReg_lep1Pt = S; ttMassReg_lep1Eta = S; ttMassReg_lep1Phi = S;
+    ttMassReg_lep1Iso = false; ttMassReg_lep1InJet = false;
+    ttMassReg_lep2Pt = S; ttMassReg_lep2Eta = S; ttMassReg_lep2Phi = S;
+    ttMassReg_lep2Iso = false; ttMassReg_lep2InJet = false;
+    ttMassReg_llM = S; ttMassReg_llPt = S; ttMassReg_llDr = S; ttMassReg_llDphi = S;
+
+    ttMassReg_ak8Jet1Pt = S; ttMassReg_ak8Jet1Eta = S; ttMassReg_ak8Jet1Phi = S; ttMassReg_ak8Jet1Mass = S;
+    ttMassReg_ak8Jet1IsTop = S; ttMassReg_ak8Jet1LepIdx = S; ttMassReg_ak8Jet1PtlFrac = S;
+    ttMassReg_ak8Jet2Pt = S; ttMassReg_ak8Jet2Eta = S; ttMassReg_ak8Jet2Phi = S; ttMassReg_ak8Jet2Mass = S;
+    ttMassReg_ak8Jet2IsTop = S; ttMassReg_ak8Jet2LepIdx = S; ttMassReg_ak8Jet2PtlFrac = S;
+    ttMassReg_ak8_12_dPhi = S; ttMassReg_ak8_12_dEta = S;
+
+    ttMassReg_ak4Jet1Pt = S; ttMassReg_ak4Jet1Eta = S; ttMassReg_ak4Jet1Phi = S; ttMassReg_ak4Jet1Mass = S;
+    ttMassReg_ak4Jet1IsB = S; ttMassReg_ak4Jet1dRL1 = S; ttMassReg_ak4Jet1dRL2 = S; ttMassReg_ak4Jet1dRAk8_1 = S;
+
+    ttMassReg_ak4Jet2Pt = S; ttMassReg_ak4Jet2Eta = S; ttMassReg_ak4Jet2Phi = S; ttMassReg_ak4Jet2Mass = S;
+    ttMassReg_ak4Jet2IsB = S; ttMassReg_ak4Jet2dRL1 = S; ttMassReg_ak4Jet2dRL2 = S; ttMassReg_ak4Jet2dRAk8_1 = S;
+
+    ttMassReg_ak4Jet3Pt = S; ttMassReg_ak4Jet3Eta = S; ttMassReg_ak4Jet3Phi = S; ttMassReg_ak4Jet3Mass = S;
+    ttMassReg_ak4Jet3IsB = S; ttMassReg_ak4Jet3dRL1 = S; ttMassReg_ak4Jet3dRL2 = S; ttMassReg_ak4Jet3dRAk8_1 = S;
+
+    ttMassReg_ak4Jet4Pt = S; ttMassReg_ak4Jet4Eta = S; ttMassReg_ak4Jet4Phi = S; ttMassReg_ak4Jet4Mass = S;
+    ttMassReg_ak4Jet4IsB = S; ttMassReg_ak4Jet4dRL1 = S; ttMassReg_ak4Jet4dRL2 = S; ttMassReg_ak4Jet4dRAk8_1 = S;
+
+    ttMassReg_metPt = S; ttMassReg_metPhi = S; ttMassReg_metSig = S;
+    ttMassReg_metL1DPhi = S; ttMassReg_metL2DPhi = S;
+    ttMassReg_metParL1 = S; ttMassReg_metParL2 = S;
+    ttMassReg_mT_l1Met = S; ttMassReg_mT_l2Met = S;
+    ttMassReg_HT = S; ttMassReg_ST = S; ttMassReg_visMetMtt = S;
+
+    ttMassReg_recoMtt = S; ttMassReg_visMtt = S; ttMassReg_visPt = S;
+    ttMassReg_ttPt = S; ttMassReg_ttRapidity = S; ttMassReg_ttDy = S;
     ttMassReg_ttDphi = S; ttMassReg_ttDeta = S;
+
+    ttMassReg_topJet1Pt = S; ttMassReg_topJet1Eta = S; ttMassReg_topJet1Mass = S;
+    ttMassReg_topJet1PtlFrac = S; ttMassReg_topJet1Drlj = S;
+    ttMassReg_topJet2Pt = S; ttMassReg_topJet2Eta = S; ttMassReg_topJet2Mass = S;
+    ttMassReg_topJet2PtlFrac = S; ttMassReg_topJet2Drlj = S;
 
     ttMassReg_recoTop1Pt = S; ttMassReg_recoTop1Eta = S; ttMassReg_recoTop1Mass = S;
     ttMassReg_recoTop2Pt = S; ttMassReg_recoTop2Eta = S; ttMassReg_recoTop2Mass = S;
-    ttMassReg_ttPt = S; ttMassReg_ttRapidity = S; ttMassReg_ttDy = S;
 
-    ttMassReg_nu1Pt = S; ttMassReg_nu2Pt = S; ttMassReg_nu1X = S; ttMassReg_nu2X = S;
-    ttMassReg_nu1XOverJetP = S; ttMassReg_nu2XOverJetP = S;
-    ttMassReg_nu1XOverLepP = S; ttMassReg_nu2XOverLepP = S;
-    ttMassReg_solverOK = false; ttMassReg_solverAtEdge = false;
-    ttMassReg_chi2Total = S; ttMassReg_chi2M1 = S; ttMassReg_chi2M2 = S; ttMassReg_chi2Met = S; ttMassReg_chi2Reg = S;
-    ttMassReg_solverLambda = S; ttMassReg_metResX = S; ttMassReg_metResY = S; ttMassReg_metResMag = S;
+    ttMassReg_nu1Pt = S; ttMassReg_nu2Pt = S;
+    ttMassReg_chi2Total = S; ttMassReg_metResMag = S;
 
-    ttMassReg_metPt = S; ttMassReg_metPhi = S; ttMassReg_metSig = S;
-    ttMassReg_metTopJet1DPhi = S; ttMassReg_metTopJet2DPhi = S;
-    ttMassReg_metL1DPhi = S; ttMassReg_metL2DPhi = S;
-    ttMassReg_metParL1 = S; ttMassReg_metParL2 = S;
-
-    ttMassReg_HT = S; ttMassReg_ST = S; ttMassReg_visMtt = S; ttMassReg_visPt = S; ttMassReg_visMetMtt = S;
-    ttMassReg_mT_l1Met = S; ttMassReg_mT_l2Met = S; ttMassReg_nPV = -999;
-
-    ttMassReg_nAk4 = -999;
-    ttMassReg_ak4Jet1Pt = S; ttMassReg_ak4Jet1Eta = S; ttMassReg_ak4Jet1Phi = S; ttMassReg_ak4Jet1Mass = S; ttMassReg_ak4Jet1Isb = false; 
-    ttMassReg_ak4Jet2Pt = S; ttMassReg_ak4Jet2Eta = S; ttMassReg_ak4Jet2Phi = S; ttMassReg_ak4Jet2Mass = S; ttMassReg_ak4Jet2Isb = false; 
-    ttMassReg_ak4Jet3Pt = S; ttMassReg_ak4Jet3Eta = S; ttMassReg_ak4Jet3Phi = S; ttMassReg_ak4Jet3Mass = S; ttMassReg_ak4Jet3Isb = false; 
-
-    ttMassReg_mL1B1 = S; ttMassReg_mL1B2 = S; ttMassReg_mL2B1 = S; ttMassReg_mL2B2 = S;
-    ttMassReg_dRL1B1 = S; ttMassReg_dRL1B2 = S; ttMassReg_dRL2B1 = S; ttMassReg_dRL2B2 = S;
-
-    ttMassReg_category = -1;
-    ttMassReg_recoMtt = S; ttMassReg_genMtt = S; ttMassReg_regMtt = S; ttMassReg_genNu1X = S; ttMassReg_genNu2X = S;
+    ttMassReg_genMtt = S; ttMassReg_regMtt = S;
     ttMassReg_weight = 1.0f; ttMassReg_run = -999; ttMassReg_lumi = -999; ttMassReg_event = -999;
 }
 
@@ -157,13 +199,19 @@ bool MyAnalysis::classifyEvent(
     float metPhi,
     std::vector<int>& reg,
     std::vector<int>& allCh,
+    std::vector<std::vector<float>>& wgt,
     bool& dyInZPass,
     EventVars& ev
 ) {
   resetVecInt(reg);
   resetVecInt(allCh);
+  for(int j=0;j<regions.size();j++){
+    wgt[0][j]=1;
+  }
+  float wgt_lep = weight_lep; 
+  float wgt_lepB = weight_lep; 
   dyInZPass = false;
-  ev = EventVars{}; // Reset all observable fields to defaults
+  ev = EventVars{};
   resetMassRegVars();
 
   // 1. Check dilepton baseline requirements
@@ -230,7 +278,6 @@ bool MyAnalysis::classifyEvent(
       tagProb = jet->topTagBDT_;
       tTagIndex = static_cast<int>(i);
     }
-
     if (jet->istop(jet->topTagBDT_, year)) {
       ++ntjet;
       if (deltaR(lep0->eta_, lep0->phi_, jet->eta_, jet->phi_) < 0.8) lep0IntJet = true;
@@ -240,18 +287,13 @@ bool MyAnalysis::classifyEvent(
   ev.ntTagjet08 = static_cast<float>(ntjet);
   ev.tTagIndex  = tTagIndex;
 
-  // 5. Check lepton isolation (must not overlap with a top-tagged AK8 jet)
-//  auto isIsolated = [&](const lepton_candidate* lep, bool overlapsTopJet) -> bool {
-//    if (overlapsTopJet) return false;
-//    if (lep->lep_ == 1)  return Electron_miniPFRelIso_all[lep->indice_] < 0.2;
-//    if (lep->lep_ == 10) return Muon_miniPFRelIso_all[lep->indice_] < 0.2;
-//    return false;
-//  };
-
+  // 5. Check 2D lepton isolation
   const bool lep0Iso = lep0->iso2d_;
   const bool lep1Iso = lep1->iso2d_;
+  const bool outLepIso1t = (lep0IntJet && !lep1IntJet && lep1Iso) ||
+                           (lep1IntJet && !lep0IntJet && lep0Iso);
 
-  // 6. Activate matching regions
+  // 6. Activate matching regions (7 mutually exclusive analysis regions + inclusive All/AllLepIso)
   auto setRegion = [&](const std::string& name) {
     int idx = getVecPos(regions, name);
     if (idx >= 0 && idx < static_cast<int>(reg.size())) {
@@ -259,34 +301,96 @@ bool MyAnalysis::classifyEvent(
     }
   };
 
+  auto setWeight = [&](const std::string& name, const float w) {
+    int idx = getVecPos(regions, name);
+    if (idx >= 0 && idx < static_cast<int>(reg.size())) {
+      wgt[0][idx] = w;
+    }
+  };
+
+  float isoSF2l=1;
+  float isoSF1l=1;
+  // event categorization
+  if (data == "mc"){
+    nominalWeights[getVecPos(sys,"triggerSF")] = getTriggerSF(lep0, lep1);
+    sysUpWeights[getVecPos(sys,"triggerSF")] = getTriggerSF(lep0, lep1);
+    sysDownWeights[getVecPos(sys,"triggerSF")] = getTriggerSF(lep0, lep1);
+    if(lep0IntJet && !lep1IntJet && lep1Iso){
+      if(lep1->lep_ == 10) isoSF1l =  scale_factor(Sf_muIso, lep1->pt_, lep1->eta_, "central",false, true);
+      else isoSF1l =  scale_factor(Sf_eleIso, lep1->pt_, lep1->eta_, "central",false, true);
+    }
+    if(lep1IntJet && !lep0IntJet && lep0Iso){
+      if(lep0->lep_ == 10) isoSF1l =  scale_factor(Sf_muIso, lep0->pt_, lep0->eta_, "central",false, true);
+      else isoSF1l =  scale_factor(Sf_eleIso, lep0->pt_, lep0->eta_, "central",false, true);
+    }
+    if(lep0Iso && lep1Iso){
+    if(lep0->lep_ == 1 && lep1->lep_ == 1) isoSF2l=  scale_factor(Sf_eleIso, lep0->pt_, lep0->eta_, "central",false, true) * scale_factor(Sf_eleIso, lep1->pt_, lep1->eta_, "central",false, true);
+    if(lep0->lep_ == 10 && lep1->lep_ == 10) isoSF2l=  scale_factor(Sf_muIso, lep0->pt_, lep0->eta_, "central",false, true) * scale_factor(Sf_muIso, lep1->pt_, lep1->eta_, "central",false, true);    
+    if(lep0->lep_ == 1 && lep1->lep_ == 10) isoSF2l=  scale_factor(Sf_eleIso, lep0->pt_, lep0->eta_, "central",false, true) * scale_factor(Sf_muIso, lep1->pt_, lep1->eta_, "central",false, true);
+    if(lep0->lep_ == 10 && lep1->lep_ == 1) isoSF2l=  scale_factor(Sf_muIso, lep0->pt_, lep0->eta_, "central",false, true) * scale_factor(Sf_eleIso, lep1->pt_, lep1->eta_, "central",false, true);
+    }
+    wgt_lep = wgt_lep * nominalWeights[getVecPos(sys,"triggerSF")];
+    wgt_lepB = wgt_lepB * nominalWeights[getVecPos(sys,"triggerSF")] * nominalWeights[getVecPos(sys,"bcTagSfUnCorr")];
+  }  
+  int regionId = -1;
   setRegion("All");
+  setWeight("All",wgt_lep);
   if (jets08.size() == 0 && lep0Iso && lep1Iso) {
     setRegion("AllLepIso");
+    setWeight("AllLepIso",wgt_lep*isoSF2l);
     if (ntjet == 0) {
-      if (nbjet == 1) setRegion("1b0j");
-      else if (nbjet == 2) setRegion("2b0j");
+      if (nbjet == 1) { 
+	setRegion("1b0j");	
+	setWeight("1b0j",wgt_lepB*isoSF2l);
+	regionId = 0; 
+      }      
+      else if (nbjet == 2){ 
+	setRegion("2b0j"); 
+	setWeight("2b0j",wgt_lepB*isoSF2l);
+	regionId = 1; 
+      }
     }
   }
 
-  if (jets08.size() == 1 && (lep0Iso || lep1Iso)) {
-    if (ntjet == 0 && nbjet == 1) setRegion("1j0t");
-    else if (ntjet == 1) setRegion("1j1t");
+  if (jets08.size() == 1) {
+    if (ntjet == 0 && nbjet == 2 && lep0Iso && lep1Iso) { 
+      setRegion("1j0t"); 
+      setWeight("1j0t",wgt_lepB*isoSF2l);
+      regionId = 2; 
+    }
+    else if (ntjet == 1 && nbjet < 2 && outLepIso1t) { 
+      setRegion("1j1t");
+     setWeight("1j1t",wgt_lepB*isoSF1l); 
+      regionId = 3; 
+    }
   }
 
   if (jets08.size() >= 2) {
-    if (ntjet == 0 && nbjet == 2) setRegion("2j0t");
-    else if (ntjet == 1 && nbjet == 1) setRegion("2j1t");
-    else if (ntjet == 2) setRegion("2j2t");
+    if (ntjet == 0 && nbjet == 2 && lep0Iso && lep1Iso) { 
+      setRegion("2j0t"); 
+      setWeight("2j0t",wgt_lepB*isoSF2l);
+      regionId = 4; 
+    }
+    else if (ntjet == 1 && nbjet < 2 && outLepIso1t) { 
+      setRegion("2j1t"); 
+      setWeight("2j1t",wgt_lepB*isoSF1l);
+      regionId = 5; 
+    }
+    else if (ntjet == 2) {
+      setRegion("2j2t"); 
+      setWeight("2j2t",wgt_lep);
+      regionId = 6; 
+    }
   }
 
-  // 7. Populate remaining EventVars observables (MET, ttbar reco, leading clean jet, top-tag jet)
+  // 7. Populate remaining EventVars observables
   ev.Met      = metPt;
   ev.MetPhi   = metPhi;
   ev.nVtx     = PV_npvs;
   ev.nVtxGood = PV_npvsGood;
   ev.rho      = Rho_fixedGridRhoFastjetAll;
 
-  if (!jets04.empty()){
+  if (!jets04.empty()) {
     ev.hasCleanJet1 = true;
     ev.jet1Pt  = jets04[0]->pt_;
     ev.jet1Eta = jets04[0]->eta_;
@@ -311,258 +415,267 @@ bool MyAnalysis::classifyEvent(
     }
   }
 
-// Call updated recoTT
+  // 8. Kinematic ttbar reconstruction
   RecoTTOutput ttOut = recoTT(lep0, lep1, jets04, jets08, metPt, metPhi, ntjet);
   ev.ttM  = ttOut.mass;
   ev.ttDY = (ttOut.mass > 0) ? std::abs(ttOut.recoTop1.Rapidity() - ttOut.recoTop2.Rapidity()) : -999.f;
 
-  // Determine analysis category (0, 1, 2; -1 if event fails category cuts)
-  int regCat = -1;
-  if (ntjet == 2) {
-      regCat = 2;
-  } else if (ntjet == 1 && (lep0Iso || lep1Iso)) {
-      regCat = 1;
-  } else if (ntjet == 0 && (lep0Iso && lep1Iso)) {
-      regCat = 0;
-  }
-  ttMassReg_category = regCat;
+  // 9. Populate global m_ttbar regression features for all 7 analysis regions
+  ttMassReg_regionId = regionId;
+  ttMassReg_inRegion = (regionId >= 0);
 
-  if (regCat >= 0 && ttOut.mass > 0.0f) {
-      // 1. Leptons (pT-ordered)
+  if (ttMassReg_inRegion && ttOut.mass > 0.0f) {
+      // Multiplicities
+      ttMassReg_nAk8    = static_cast<int>(jets08.size());
+      ttMassReg_nTopTag = ntjet;
+      ttMassReg_nAk4    = static_cast<int>(jets04.size());
+      ttMassReg_nBTag   = nbjet;
+      ttMassReg_nPV     = PV_npvs;
+
+      // Dilepton system
       ttMassReg_lep1Pt    = lep0->pt_;
       ttMassReg_lep1Eta   = lep0->eta_;
       ttMassReg_lep1Phi   = lep0->phi_;
+      ttMassReg_lep1Iso   = lep0Iso;
       ttMassReg_lep1InJet = lep0IntJet;
 
       ttMassReg_lep2Pt    = lep1->pt_;
       ttMassReg_lep2Eta   = lep1->eta_;
       ttMassReg_lep2Phi   = lep1->phi_;
+      ttMassReg_lep2Iso   = lep1Iso;
       ttMassReg_lep2InJet = lep1IntJet;
-      ttMassReg_llDr      = ev.llDr;
 
-      // 2. Visible Top Candidates (visTop1 / visTop2)
+      ttMassReg_llM       = ev.llM;
+      ttMassReg_llPt      = ev.llPt;
+      ttMassReg_llDr      = ev.llDr;
+      ttMassReg_llDphi    = ev.llDphi;
+
+      // Leading 2 AK8 jets (discrete isTop flag ONLY; padded with -999.0f when absent)
+      auto fillAk8 = [&](size_t idx, float& pt, float& eta, float& phi, float& m,
+                         float& isTop, float& lepIdx, float& ptlFrac) {
+          if (idx >= jets08.size()) return;
+          const auto* jet = jets08[idx];
+          pt    = jet->pt_;
+          eta   = jet->eta_;
+          phi   = jet->phi_;
+          m     = jet->mass_;
+          bool tagged = (jet->lepFlavor_ > 0 && jet->istop(jet->topTagBDT_, year));
+          isTop = tagged ? 1.0f : 0.0f;
+
+          int matchedSlot = -1;
+          float frac = 0.0f;
+          if (jet->lepFlavor_ > 0 && jet->selectedLepIndex_ >= 0 &&
+              jet->selectedLepIndex_ < static_cast<int>(selectedNonIsoLeptons->size())) {
+              const auto* mLep = (*selectedNonIsoLeptons)[jet->selectedLepIndex_];
+              if (mLep->lep_ == lep0->lep_ && mLep->indice_ == lep0->indice_) {
+                  matchedSlot = 0;
+                  frac = (jet->pt_ > 0.0f) ? (lep0->pt_ / jet->pt_) : 0.0f;
+              } else if (mLep->lep_ == lep1->lep_ && mLep->indice_ == lep1->indice_) {
+                  matchedSlot = 1;
+                  frac = (jet->pt_ > 0.0f) ? (lep1->pt_ / jet->pt_) : 0.0f;
+              }
+          }
+          lepIdx  = static_cast<float>(matchedSlot);
+          ptlFrac = frac;
+      };
+      fillAk8(0, ttMassReg_ak8Jet1Pt, ttMassReg_ak8Jet1Eta, ttMassReg_ak8Jet1Phi, ttMassReg_ak8Jet1Mass,
+              ttMassReg_ak8Jet1IsTop, ttMassReg_ak8Jet1LepIdx, ttMassReg_ak8Jet1PtlFrac);
+      fillAk8(1, ttMassReg_ak8Jet2Pt, ttMassReg_ak8Jet2Eta, ttMassReg_ak8Jet2Phi, ttMassReg_ak8Jet2Mass,
+              ttMassReg_ak8Jet2IsTop, ttMassReg_ak8Jet2LepIdx, ttMassReg_ak8Jet2PtlFrac);
+
+      if (jets08.size() >= 2) {
+          ttMassReg_ak8_12_dPhi = std::abs(deltaPhi(jets08[0]->phi_, jets08[1]->phi_));
+          ttMassReg_ak8_12_dEta = std::abs(jets08[0]->eta_ - jets08[1]->eta_);
+      }
+
+      // Leading 4 AK4 jets (discrete isB flag ONLY; padded with -999.0f when absent)
+      auto fillAk4 = [&](size_t idx, float& pt, float& eta, float& phi, float& m,
+                         float& isB, float& dRL1, float& dRL2, float& dRAk8_1) {
+          if (idx >= jets04.size()) return;
+          const auto* j = jets04[idx];
+          pt   = j->pt_;
+          eta  = j->eta_;
+          phi  = j->phi_;
+          m    = j->p4_.M();
+          isB  = j->btagL_ ? 1.0f : 0.0f;
+          dRL1 = deltaR(j->eta_, j->phi_, lep0->eta_, lep0->phi_);
+          dRL2 = deltaR(j->eta_, j->phi_, lep1->eta_, lep1->phi_);
+          if (!jets08.empty()) {
+              dRAk8_1 = deltaR(j->eta_, j->phi_, jets08[0]->eta_, jets08[0]->phi_);
+          }
+      };
+      fillAk4(0, ttMassReg_ak4Jet1Pt, ttMassReg_ak4Jet1Eta, ttMassReg_ak4Jet1Phi, ttMassReg_ak4Jet1Mass,
+              ttMassReg_ak4Jet1IsB, ttMassReg_ak4Jet1dRL1, ttMassReg_ak4Jet1dRL2, ttMassReg_ak4Jet1dRAk8_1);
+      fillAk4(1, ttMassReg_ak4Jet2Pt, ttMassReg_ak4Jet2Eta, ttMassReg_ak4Jet2Phi, ttMassReg_ak4Jet2Mass,
+              ttMassReg_ak4Jet2IsB, ttMassReg_ak4Jet2dRL1, ttMassReg_ak4Jet2dRL2, ttMassReg_ak4Jet2dRAk8_1);
+      fillAk4(2, ttMassReg_ak4Jet3Pt, ttMassReg_ak4Jet3Eta, ttMassReg_ak4Jet3Phi, ttMassReg_ak4Jet3Mass,
+              ttMassReg_ak4Jet3IsB, ttMassReg_ak4Jet3dRL1, ttMassReg_ak4Jet3dRL2, ttMassReg_ak4Jet3dRAk8_1);
+      fillAk4(3, ttMassReg_ak4Jet4Pt, ttMassReg_ak4Jet4Eta, ttMassReg_ak4Jet4Phi, ttMassReg_ak4Jet4Mass,
+              ttMassReg_ak4Jet4IsB, ttMassReg_ak4Jet4dRL1, ttMassReg_ak4Jet4dRL2, ttMassReg_ak4Jet4dRAk8_1);
+
+      // MET & Global Hadronic/Transverse Scales
+      TVector2 metVec(metPt * std::cos(metPhi), metPt * std::sin(metPhi));
+      TVector2 uLep1(lep0->p4_.Px(), lep0->p4_.Py());
+      TVector2 uLep2(lep1->p4_.Px(), lep1->p4_.Py());
+
+      ttMassReg_metPt     = metPt;
+      ttMassReg_metPhi    = metPhi;
+      ttMassReg_metSig    = PuppiMET_significance;
+      ttMassReg_metL1DPhi = std::abs(deltaPhi(metPhi, lep0->phi_));
+      ttMassReg_metL2DPhi = std::abs(deltaPhi(metPhi, lep1->phi_));
+      ttMassReg_metParL1  = (uLep1.Mod() > 0) ? (metVec * uLep1.Unit()) : -999.f;
+      ttMassReg_metParL2  = (uLep2.Mod() > 0) ? (metVec * uLep2.Unit()) : -999.f;
+      ttMassReg_mT_l1Met  = std::sqrt(2.0f * lep0->pt_ * metPt * (1.0f - std::cos(deltaPhi(lep0->phi_, metPhi))));
+      ttMassReg_mT_l2Met  = std::sqrt(2.0f * lep1->pt_ * metPt * (1.0f - std::cos(deltaPhi(lep1->phi_, metPhi))));
+
+      float ht = 0.0f;
+      for (const auto* j : jets04) ht += j->pt_;
+      for (const auto* j : jets08) ht += j->pt_;
+      if (lep0IntJet) ht -= lep0->pt_;
+      if (lep1IntJet) ht -= lep1->pt_;
+
+      TLorentzVector p4Vis = ttOut.visTop1 + ttOut.visTop2;
+      TLorentzVector p4Met;
+      p4Met.SetPtEtaPhiM(metPt, 0.0, metPhi, 0.0);
+
+      ttMassReg_HT        = ht;
+      ttMassReg_ST        = ht + lep0->pt_ + lep1->pt_ + metPt;
+      ev.ST = ttMassReg_ST;
+      float ht08 = 0.0f;
+      for (const auto* j : jets08) ht08 += j->pt_;
+      ev.jetSumPt = ht08;
+      ttMassReg_visMetMtt = (p4Vis + p4Met).M();
+
+      // Kinematic Reconstruction & Solver Outputs
+      TLorentzVector p4tt = ttOut.recoTop1 + ttOut.recoTop2;
+      ttMassReg_recoMtt        = ttOut.mass;
+      ttMassReg_visMtt         = p4Vis.M();
+      ttMassReg_visPt          = p4Vis.Pt();
+      ttMassReg_ttPt           = p4tt.Pt();
+      ttMassReg_ttRapidity     = p4tt.Rapidity();
+      ttMassReg_ttDy           = std::abs(ttOut.recoTop1.Rapidity() - ttOut.recoTop2.Rapidity());
+      ttMassReg_ttDphi         = std::abs(deltaPhi(ttOut.visTop1.Phi(), ttOut.visTop2.Phi()));
+      ttMassReg_ttDeta         = std::abs(ttOut.visTop1.Eta() - ttOut.visTop2.Eta());
+
       ttMassReg_topJet1Pt      = ttOut.visTop1.Pt();
       ttMassReg_topJet1Eta     = ttOut.visTop1.Eta();
-      ttMassReg_topJet1Phi     = ttOut.visTop1.Phi();
       ttMassReg_topJet1Mass    = ttOut.visTop1.M();
       ttMassReg_topJet1PtlFrac = (ttOut.visTop1.Pt() > 0) ? (ttOut.pairedLep1.Pt() / ttOut.visTop1.Pt()) : -999.f;
       ttMassReg_topJet1Drlj    = deltaR(ttOut.pairedLep1.Eta(), ttOut.pairedLep1.Phi(), ttOut.visTop1.Eta(), ttOut.visTop1.Phi());
 
       ttMassReg_topJet2Pt      = ttOut.visTop2.Pt();
       ttMassReg_topJet2Eta     = ttOut.visTop2.Eta();
-      ttMassReg_topJet2Phi     = ttOut.visTop2.Phi();
       ttMassReg_topJet2Mass    = ttOut.visTop2.M();
       ttMassReg_topJet2PtlFrac = (ttOut.visTop2.Pt() > 0) ? (ttOut.pairedLep2.Pt() / ttOut.visTop2.Pt()) : -999.f;
       ttMassReg_topJet2Drlj    = deltaR(ttOut.pairedLep2.Eta(), ttOut.pairedLep2.Phi(), ttOut.visTop2.Eta(), ttOut.visTop2.Phi());
 
-      ttMassReg_ttDphi = std::abs(deltaPhi(ttOut.visTop1.Phi(), ttOut.visTop2.Phi()));
-      ttMassReg_ttDeta = std::abs(ttOut.visTop1.Eta() - ttOut.visTop2.Eta());
+      ttMassReg_recoTop1Pt     = ttOut.recoTop1.Pt();
+      ttMassReg_recoTop1Eta    = ttOut.recoTop1.Eta();
+      ttMassReg_recoTop1Mass   = ttOut.recoTop1.M();
+      ttMassReg_recoTop2Pt     = ttOut.recoTop2.Pt();
+      ttMassReg_recoTop2Eta    = ttOut.recoTop2.Eta();
+      ttMassReg_recoTop2Mass   = ttOut.recoTop2.M();
 
-      // 3. Reconstructed Tops & ttbar System
-      TLorentzVector p4tt = ttOut.recoTop1 + ttOut.recoTop2;
-      ttMassReg_recoTop1Pt   = ttOut.recoTop1.Pt();
-      ttMassReg_recoTop1Eta  = ttOut.recoTop1.Eta();
-      ttMassReg_recoTop1Mass = ttOut.recoTop1.M();
-      ttMassReg_recoTop2Pt   = ttOut.recoTop2.Pt();
-      ttMassReg_recoTop2Eta  = ttOut.recoTop2.Eta();
-      ttMassReg_recoTop2Mass = ttOut.recoTop2.M();
-      ttMassReg_ttPt         = p4tt.Pt();
-      ttMassReg_ttRapidity   = p4tt.Rapidity();
-      ttMassReg_ttDy         = std::abs(ttOut.recoTop1.Rapidity() - ttOut.recoTop2.Rapidity());
-      ttMassReg_recoMtt      = ttOut.mass;
+      ttMassReg_nu1Pt          = ttOut.solver.nu1.Pt();
+      ttMassReg_nu2Pt          = ttOut.solver.nu2.Pt();
+      ttMassReg_chi2Total      = ttOut.solver.chi2;
+      ttMassReg_metResMag      = std::hypot(ttOut.solver.metResX, ttOut.solver.metResY);
 
-      // 4. Solver Outputs & Quality (Cat 1 & 2; stays -999 in Cat 0)
-      if (regCat >= 1) {
-          const auto& s = ttOut.solver;
-          ttMassReg_nu1Pt        = s.nu1.Pt();
-          ttMassReg_nu2Pt        = s.nu2.Pt();
-          ttMassReg_nu1X         = s.x1;
-          ttMassReg_nu2X         = s.x2;
-          ttMassReg_nu1XOverJetP = (ttOut.visTop1.P() > 0) ? (s.x1 / ttOut.visTop1.P()) : -999.f;
-          ttMassReg_nu2XOverJetP = (ttOut.visTop2.P() > 0) ? (s.x2 / ttOut.visTop2.P()) : -999.f;
-          ttMassReg_nu1XOverLepP = (ttOut.pairedLep1.P() > 0) ? (s.x1 / ttOut.pairedLep1.P()) : -999.f;
-          ttMassReg_nu2XOverLepP = (ttOut.pairedLep2.P() > 0) ? (s.x2 / ttOut.pairedLep2.P()) : -999.f;
-
-          ttMassReg_solverOK     = s.ok;
-          ttMassReg_solverAtEdge = s.atEdge;
-          ttMassReg_chi2Total    = s.chi2;
-          ttMassReg_chi2M1       = s.chi2_m1;
-          ttMassReg_chi2M2       = s.chi2_m2;
-          ttMassReg_chi2Met      = s.chi2_met;
-          ttMassReg_chi2Reg      = s.chi2_reg;
-          ttMassReg_solverLambda = s.lambda;
-          ttMassReg_metResX      = s.metResX;
-          ttMassReg_metResY      = s.metResY;
-          ttMassReg_metResMag    = std::hypot(s.metResX, s.metResY);
-      }
-
-      // 5. MET & Geometry
-      TVector2 metVec(metPt * std::cos(metPhi), metPt * std::sin(metPhi));
-      TVector2 uLep1(lep0->p4_.Px(), lep0->p4_.Py());
-      TVector2 uLep2(lep1->p4_.Px(), lep1->p4_.Py());
-
-      ttMassReg_metPt          = metPt;
-      ttMassReg_metPhi         = metPhi;
-      ttMassReg_metSig         = PuppiMET_significance; 
-      ttMassReg_metTopJet1DPhi = std::abs(deltaPhi(metPhi, ttOut.visTop1.Phi()));
-      ttMassReg_metTopJet2DPhi = std::abs(deltaPhi(metPhi, ttOut.visTop2.Phi()));
-      ttMassReg_metL1DPhi      = std::abs(deltaPhi(metPhi, lep0->phi_));
-      ttMassReg_metL2DPhi      = std::abs(deltaPhi(metPhi, lep1->phi_));
-      ttMassReg_metParL1       = (uLep1.Mod() > 0) ? (metVec * uLep1.Unit()) : -999.f;
-      ttMassReg_metParL2       = (uLep2.Mod() > 0) ? (metVec * uLep2.Unit()) : -999.f;
-
-      // 6. Global & Transverse Baselines
-      float ht = 0.0f;
-      for (const auto* j : jets04) ht += j->pt_;
-      for (const auto* j : jets08) ht += j->pt_;
-      TLorentzVector p4Vis = ttOut.visTop1 + ttOut.visTop2;
-      TLorentzVector p4Met;
-      p4Met.SetPtEtaPhiM(metPt, 0.0, metPhi, 0.0);
-
-      float ht_had = ht;
-      if (lep0IntJet) ht_had -= lep0->pt_;
-      if (lep1IntJet) ht_had -= lep1->pt_;
-
-      ttMassReg_HT = ht_had;
-      ttMassReg_ST = ht_had + lep0->pt_ + lep1->pt_ + metPt;
-
-      ttMassReg_visMtt    = p4Vis.M();
-      ttMassReg_visPt     = p4Vis.Pt();
-      ttMassReg_visMetMtt = (p4Vis + p4Met).M();
-      ttMassReg_mT_l1Met  = std::sqrt(2.0f * lep0->pt_ * metPt * (1.0f - std::cos(deltaPhi(lep0->phi_, metPhi))));
-      ttMassReg_mT_l2Met  = std::sqrt(2.0f * lep1->pt_ * metPt * (1.0f - std::cos(deltaPhi(lep1->phi_, metPhi))));
-      ttMassReg_nPV       = PV_npvs;
-
-      // 7. Leading 3 AK4 Jets
-      ttMassReg_nAk4 = static_cast<int>(jets04.size());
-      auto fillAk4 = [&](size_t idx, float& pt, float& eta, float& phi, float& m, bool& isb) {
-          if (idx >= jets04.size()) return;
-          const auto* j = jets04[idx];
-          pt    = j->pt_;
-          eta   = j->eta_;
-          phi   = j->phi_;
-          m     = j->p4_.M();
-          isb   = j->btagM_;
-      };
-      fillAk4(0, ttMassReg_ak4Jet1Pt, ttMassReg_ak4Jet1Eta, ttMassReg_ak4Jet1Phi, ttMassReg_ak4Jet1Mass, ttMassReg_ak4Jet1Isb);
-      fillAk4(1, ttMassReg_ak4Jet2Pt, ttMassReg_ak4Jet2Eta, ttMassReg_ak4Jet2Phi, ttMassReg_ak4Jet2Mass, ttMassReg_ak4Jet2Isb);
-      fillAk4(2, ttMassReg_ak4Jet3Pt, ttMassReg_ak4Jet3Eta, ttMassReg_ak4Jet3Phi, ttMassReg_ak4Jet3Mass, ttMassReg_ak4Jet3Isb);
-
-      // 8. Category 0 Lepton-b Pairings
-      if (regCat == 0 && ttOut.bjet1 && ttOut.bjet2) {
-          ttMassReg_mL1B1  = (lep0->p4_ + ttOut.bjet1->p4_).M();
-          ttMassReg_mL1B2  = (lep0->p4_ + ttOut.bjet2->p4_).M();
-          ttMassReg_mL2B1  = (lep1->p4_ + ttOut.bjet1->p4_).M();
-          ttMassReg_mL2B2  = (lep1->p4_ + ttOut.bjet2->p4_).M();
-          ttMassReg_dRL1B1 = deltaR(lep0->eta_, lep0->phi_, ttOut.bjet1->eta_, ttOut.bjet1->phi_);
-          ttMassReg_dRL1B2 = deltaR(lep0->eta_, lep0->phi_, ttOut.bjet2->eta_, ttOut.bjet2->phi_);
-          ttMassReg_dRL2B1 = deltaR(lep1->eta_, lep1->phi_, ttOut.bjet1->eta_, ttOut.bjet1->phi_);
-          ttMassReg_dRL2B2 = deltaR(lep1->eta_, lep1->phi_, ttOut.bjet2->eta_, ttOut.bjet2->phi_);
-      }
-      // 8.5 Evaluate ONNX Mass Regression (runs for Data, MC, and all systematic shifts)
+      // Evaluate Global ONNX Mass Regression
       ttMassReg_regMtt = evaluateRegMtt();
       ev.ttM_reg = ttMassReg_regMtt;
-      // 9. MC Truth Diagnostics (genMtt & genNu1X/genNu2X matched to pairedLep1/pairedLep2)
+
+      // MC Truth Diagnostics
       if (data == "mc") {
           std::vector<TLorentzVector> genTops;
-          std::vector<TLorentzVector> genNus;
           for (unsigned int iGen = 0; iGen < nGenPart; ++iGen) {
-              int pid = std::abs(GenPart_pdgId[iGen]);
-              // Last-copy top quarks (statusFlags bit 13 = 8192)
-              if (pid == 6 && (GenPart_statusFlags[iGen] & (1 << 13))) {
+              if (std::abs(GenPart_pdgId[iGen]) == 6 && (GenPart_statusFlags[iGen] & (1 << 13))) {
                   TLorentzVector t;
                   t.SetPtEtaPhiM(GenPart_pt[iGen], GenPart_eta[iGen], GenPart_phi[iGen], GenPart_mass[iGen]);
                   genTops.push_back(t);
-              }
-              // Final-state neutrinos from W->top decay
-              if ((pid == 12 || pid == 14 || pid == 16) && GenPart_status[iGen] == 1 && isFromTop(iGen)) {
-                  TLorentzVector nu;
-                  nu.SetPtEtaPhiM(GenPart_pt[iGen], GenPart_eta[iGen], GenPart_phi[iGen], 0.0);
-                  genNus.push_back(nu);
               }
           }
           if (genTops.size() == 2) {
               ttMassReg_genMtt = (genTops[0] + genTops[1]).M();
           }
-          if (genNus.size() == 2) {
-              double dR_01 = deltaR(genNus[0].Eta(), genNus[0].Phi(), ttOut.pairedLep1.Eta(), ttOut.pairedLep1.Phi()) +
-                             deltaR(genNus[1].Eta(), genNus[1].Phi(), ttOut.pairedLep2.Eta(), ttOut.pairedLep2.Phi());
-              double dR_10 = deltaR(genNus[1].Eta(), genNus[1].Phi(), ttOut.pairedLep1.Eta(), ttOut.pairedLep1.Phi()) +
-                             deltaR(genNus[0].Eta(), genNus[0].Phi(), ttOut.pairedLep2.Eta(), ttOut.pairedLep2.Phi());
-              if (dR_01 <= dR_10) {
-                  ttMassReg_genNu1X = genNus[0].P();
-                  ttMassReg_genNu2X = genNus[1].P();
-              } else {
-                  ttMassReg_genNu1X = genNus[1].P();
-                  ttMassReg_genNu2X = genNus[0].P();
-              }
-          }
       }
-      // 10. Event Metadata
-      ttMassReg_run    = run;
-      ttMassReg_lumi   = luminosityBlock;
-      ttMassReg_event  = event;
+
+      // Event Metadata
+      ttMassReg_run   = run;
+      ttMassReg_lumi  = luminosityBlock;
+      ttMassReg_event = event;
   }
 
   return true;
 }
 
 float MyAnalysis::evaluateRegMtt() {
-    if (ttMassReg_category < 0 || ttMassReg_category > 2 || ttMassReg_recoMtt <= 50.0f) {
+    if (!ttMassReg_inRegion || ttMassReg_recoMtt <= 50.0f) {
         return ttMassReg_recoMtt;
     }
 
-    // 63 common features in exact models/ttMassReg_cat*_features.txt order
+    // 107 global features in exact models/ttMassReg_global_features.txt order
     std::vector<float> feats = {
-        ttMassReg_lep1Pt, ttMassReg_lep1Eta, static_cast<float>(ttMassReg_lep1InJet),
-        ttMassReg_lep2Pt, ttMassReg_lep2Eta, static_cast<float>(ttMassReg_lep2InJet),
-        ttMassReg_llDr,
+        // 1. Multiplicities (5)
+        static_cast<float>(ttMassReg_nAk8),
+        static_cast<float>(ttMassReg_nTopTag),
+        static_cast<float>(ttMassReg_nAk4),
+        static_cast<float>(ttMassReg_nBTag),
+        static_cast<float>(ttMassReg_nPV),
+
+        // 2. Dilepton system (14)
+        ttMassReg_lep1Pt, ttMassReg_lep1Eta, ttMassReg_lep1Phi,
+        static_cast<float>(ttMassReg_lep1Iso), static_cast<float>(ttMassReg_lep1InJet),
+        ttMassReg_lep2Pt, ttMassReg_lep2Eta, ttMassReg_lep2Phi,
+        static_cast<float>(ttMassReg_lep2Iso), static_cast<float>(ttMassReg_lep2InJet),
+        ttMassReg_llM, ttMassReg_llPt, ttMassReg_llDr, ttMassReg_llDphi,
+
+        // 3. Leading 2 AK8 jets + di-AK8 geometry (16)
+        ttMassReg_ak8Jet1Pt, ttMassReg_ak8Jet1Eta, ttMassReg_ak8Jet1Phi, ttMassReg_ak8Jet1Mass,
+        ttMassReg_ak8Jet1IsTop, ttMassReg_ak8Jet1LepIdx, ttMassReg_ak8Jet1PtlFrac,
+        ttMassReg_ak8Jet2Pt, ttMassReg_ak8Jet2Eta, ttMassReg_ak8Jet2Phi, ttMassReg_ak8Jet2Mass,
+        ttMassReg_ak8Jet2IsTop, ttMassReg_ak8Jet2LepIdx, ttMassReg_ak8Jet2PtlFrac,
+        ttMassReg_ak8_12_dPhi, ttMassReg_ak8_12_dEta,
+
+        // 4. Leading 4 AK4 jets (32)
+        ttMassReg_ak4Jet1Pt, ttMassReg_ak4Jet1Eta, ttMassReg_ak4Jet1Phi, ttMassReg_ak4Jet1Mass,
+        ttMassReg_ak4Jet1IsB, ttMassReg_ak4Jet1dRL1, ttMassReg_ak4Jet1dRL2, ttMassReg_ak4Jet1dRAk8_1,
+        ttMassReg_ak4Jet2Pt, ttMassReg_ak4Jet2Eta, ttMassReg_ak4Jet2Phi, ttMassReg_ak4Jet2Mass,
+        ttMassReg_ak4Jet2IsB, ttMassReg_ak4Jet2dRL1, ttMassReg_ak4Jet2dRL2, ttMassReg_ak4Jet2dRAk8_1,
+        ttMassReg_ak4Jet3Pt, ttMassReg_ak4Jet3Eta, ttMassReg_ak4Jet3Phi, ttMassReg_ak4Jet3Mass,
+        ttMassReg_ak4Jet3IsB, ttMassReg_ak4Jet3dRL1, ttMassReg_ak4Jet3dRL2, ttMassReg_ak4Jet3dRAk8_1,
+        ttMassReg_ak4Jet4Pt, ttMassReg_ak4Jet4Eta, ttMassReg_ak4Jet4Phi, ttMassReg_ak4Jet4Mass,
+        ttMassReg_ak4Jet4IsB, ttMassReg_ak4Jet4dRL1, ttMassReg_ak4Jet4dRL2, ttMassReg_ak4Jet4dRAk8_1,
+
+        // 5. MET & global scales (12)
+        ttMassReg_metPt, ttMassReg_metPhi, ttMassReg_metSig,
+        ttMassReg_metL1DPhi, ttMassReg_metL2DPhi,
+        ttMassReg_metParL1, ttMassReg_metParL2,
+        ttMassReg_mT_l1Met, ttMassReg_mT_l2Met,
+        ttMassReg_HT, ttMassReg_ST, ttMassReg_visMetMtt,
+
+        // 6. Kinematic reconstruction & solver outputs (28)
+        ttMassReg_recoMtt, ttMassReg_visMtt, ttMassReg_visPt,
+        ttMassReg_ttPt, ttMassReg_ttRapidity, ttMassReg_ttDy,
+        ttMassReg_ttDphi, ttMassReg_ttDeta,
         ttMassReg_topJet1Pt, ttMassReg_topJet1Eta, ttMassReg_topJet1Mass,
         ttMassReg_topJet1PtlFrac, ttMassReg_topJet1Drlj,
         ttMassReg_topJet2Pt, ttMassReg_topJet2Eta, ttMassReg_topJet2Mass,
-        ttMassReg_topJet2PtlFrac, ttMassReg_topJet2Drlj, 
-        ttMassReg_ttDphi, ttMassReg_ttDeta,
+        ttMassReg_topJet2PtlFrac, ttMassReg_topJet2Drlj,
         ttMassReg_recoTop1Pt, ttMassReg_recoTop1Eta, ttMassReg_recoTop1Mass,
         ttMassReg_recoTop2Pt, ttMassReg_recoTop2Eta, ttMassReg_recoTop2Mass,
-        ttMassReg_ttPt, ttMassReg_ttRapidity, ttMassReg_ttDy,
-        ttMassReg_metPt, ttMassReg_metSig,
-        ttMassReg_metTopJet1DPhi, ttMassReg_metTopJet2DPhi,
-        ttMassReg_metL1DPhi, ttMassReg_metL2DPhi,
-        ttMassReg_metParL1, ttMassReg_metParL2,
-        ttMassReg_HT, ttMassReg_ST,
-        ttMassReg_visMtt, ttMassReg_visPt, ttMassReg_visMetMtt,
-        ttMassReg_mT_l1Met, ttMassReg_mT_l2Met, static_cast<float>(ttMassReg_nPV),
-        static_cast<float>(ttMassReg_nAk4),
-        ttMassReg_ak4Jet1Pt, ttMassReg_ak4Jet1Eta, ttMassReg_ak4Jet1Mass,
-        static_cast<float>(ttMassReg_ak4Jet1Isb), 
-        ttMassReg_ak4Jet2Pt, ttMassReg_ak4Jet2Eta, ttMassReg_ak4Jet2Mass,
-        static_cast<float>(ttMassReg_ak4Jet2Isb), 
-        ttMassReg_ak4Jet3Pt, ttMassReg_ak4Jet3Eta, ttMassReg_ak4Jet3Mass,
-        static_cast<float>(ttMassReg_ak4Jet3Isb), 
-        ttMassReg_recoMtt
+        ttMassReg_nu1Pt, ttMassReg_nu2Pt,
+        ttMassReg_chi2Total, ttMassReg_metResMag
     };
 
-    if (ttMassReg_category == 0) {
-        // +8 Cat 0 pairing features (71 total)
-        feats.insert(feats.end(), {
-            ttMassReg_mL1B1, ttMassReg_mL1B2, ttMassReg_mL2B1, ttMassReg_mL2B2,
-            ttMassReg_dRL1B1, ttMassReg_dRL1B2, ttMassReg_dRL2B1, ttMassReg_dRL2B2
-        });
-    } else {
-        // +19 Cat 1 & 2 solver features (82 total)
-        feats.insert(feats.end(), {
-            ttMassReg_nu1Pt, ttMassReg_nu2Pt, ttMassReg_nu1X, ttMassReg_nu2X,
-            ttMassReg_nu1XOverJetP, ttMassReg_nu2XOverJetP,
-            ttMassReg_nu1XOverLepP, ttMassReg_nu2XOverLepP,
-            static_cast<float>(ttMassReg_solverOK), static_cast<float>(ttMassReg_solverAtEdge),
-            ttMassReg_chi2Total, ttMassReg_chi2M1, ttMassReg_chi2M2,
-            ttMassReg_chi2Met, ttMassReg_chi2Reg,
-            ttMassReg_solverLambda, ttMassReg_metResX, ttMassReg_metResY, ttMassReg_metResMag
-        });
-    }
-
-    return massRegressor_.predictRegMtt(ttMassReg_category, ttMassReg_recoMtt, feats);
+    return massRegressor_.predictRegMtt(ttMassReg_recoMtt, feats);
 }
+
+
+
+
+
+
 
 void MyAnalysis::evaluateTopSys(){
 //Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "my_model");

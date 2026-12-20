@@ -441,18 +441,22 @@ float scale_factor( TH2F* h, float X, float Y , TString uncert){
   else return  h->GetBinContent(binx, biny);
 }
 */
+float scale_factor1D(TH1F* h, float X, TString uncert) {
+  if (!h || std::isnan(X)) return 1.0f;
 
-float scale_factor1D( TH1F* h, float X, TString uncert){
-  int NbinsX=h->GetXaxis()->GetNbins();
-  float x_min=h->GetXaxis()->GetBinLowEdge(1);
-  float x_max=h->GetXaxis()->GetBinLowEdge(NbinsX)+h->GetXaxis()->GetBinWidth(NbinsX);
-  TAxis *Xaxis = h->GetXaxis();
-  Int_t binx=1;
-  if(x_min < X && X < x_max) binx = Xaxis->FindBin(X);
-  else binx= (X<=x_min) ? 1 : NbinsX ;
-  if(uncert=="up") return (h->GetBinContent(binx)+h->GetBinError(binx));
-  if(uncert=="down") return (h->GetBinContent(binx)-h->GetBinError(binx));
-  if(uncert=="central") return  h->GetBinContent(binx);
+  const TAxis* Xaxis = h->GetXaxis();
+  const int NbinsX = Xaxis->GetNbins();
+
+  // FindBin returns 0 for underflow and NbinsX + 1 for overflow;
+  // clamping to [1, NbinsX] maps out-of-range values to the first/last bin.
+  const int binx = std::max(1, std::min(Xaxis->FindBin(X), NbinsX));
+
+  const float val = h->GetBinContent(binx);
+  const float err = h->GetBinError(binx);
+
+  if (uncert == "up")   return val + err;
+  if (uncert == "down") return val - err;
+  return val; // "central"
 }
 
 float scale_factor( TH2F* h, float X, float Y , TString uncert, bool eff=false, bool out=false){

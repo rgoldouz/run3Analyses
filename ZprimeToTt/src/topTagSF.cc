@@ -125,7 +125,7 @@ void MyAnalysis::topTagEffAnalysis(float weight){
     if (!topTagEffAnalysis_isTagEle(i)) continue;	
     for (unsigned int j = 0; j < nMuon; ++j) {
       if (Muon_pt[j] <= 50.0 || std::abs(Muon_eta[j]) >= 2.4) continue;
-      if (Muon_highPtId[j]>0 && abs(Muon_dxy[j])<0.005 && abs(Muon_dz[j])<0.01){
+      if (Muon_highPtId[j]>0 && abs(Muon_dxy[j])<0.05 && abs(Muon_dz[j])<0.1){
         topTagEleProbeMu.tagLepIdx = i;
         topTagEleProbeMu.probeLepIdx = j;
         break;
@@ -156,7 +156,7 @@ void MyAnalysis::topTagEffAnalysis(float weight){
     float eleHLT = csetEleHLT->evaluate({yearPrompt, "sf", "HLT_SF_Ele30_MVAiso80ID", Electron_eta[topTagEleProbeMu.tagLepIdx],Electron_pt_corr[topTagEleProbeMu.tagLepIdx]});	 
     float eleIDSF = csetEleIdReco->evaluate({yearPrompt, "sf", "wp80iso", Electron_eta[topTagEleProbeMu.tagLepIdx],Electron_pt_corr[topTagEleProbeMu.tagLepIdx]});
     float eleReco = csetEleIdReco->evaluate({yearPrompt, "sf", "Reco20to75", Electron_eta[topTagEleProbeMu.tagLepIdx],Electron_pt_corr[topTagEleProbeMu.tagLepIdx]});    
-    float muID = csetMuReco->evaluate({abs(Muon_eta[topTagEleProbeMu.probeLepIdx]),  Muon_pt[topTagEleProbeMu.probeLepIdx], "nominal"}) * csetMuId->evaluate({abs(Muon_eta[topTagEleProbeMu.probeLepIdx]),  Muon_pt[topTagEleProbeMu.probeLepIdx], "nominal"}) * scale_factor1D(Sf_muDxydz_H,Muon_eta[topTagEleProbeMu.probeLepIdx],"central");
+    float muID = csetMuReco->evaluate({abs(Muon_eta[topTagEleProbeMu.probeLepIdx]),  Muon_pt[topTagEleProbeMu.probeLepIdx], "nominal"}) * csetMuId->evaluate({abs(Muon_eta[topTagEleProbeMu.probeLepIdx]),  Muon_pt[topTagEleProbeMu.probeLepIdx], "nominal"});
     if(data == "mc") w = w*nominalWeights[getVecPos(sys,"pu")]*nominalWeights[getVecPos(sys,"bcTagSfUnCorr")]*eleHLT*eleIDSF*eleReco*muID;  
     auto* J = (*selectedJets08)[topTagEleProbeMu.probeFatJetIdx];	  
     bool lepFromTop = false;

@@ -58,6 +58,7 @@
 #include "JvmApplication.h"
 #include "JvmConfigReader.h"
 #include "MassRegressorONNX.h"
+#include "OnnxTopTagger.h"
 
 struct EventVars {
   float lep1Pt = 0, lep1Eta = 0, lep1Phi = 0;
@@ -76,6 +77,7 @@ struct EventVars {
   float t1Prob = 0, t1Mass = 0, t1Pt = 0, t1Eta = 0, t1PtlOptJ = 0, t1Eff = 0;
   float t1MuonDxy = 0, t1MuonDz = 0;
   float ttM_reg = -999.f;
+  float jetSumPt = 0, ST = 0;
 };
 
 
@@ -4225,7 +4227,7 @@ public :
    void leptonEffAnalysis_init();
    void leptonEffAnalysis_analysis(float weight);
    void leptonEffAnalysis_end();  
-   std::vector<TString> leptonEffType{"mu_dxydz_num","mu_dxydz_den","mu_iso_num","mu_iso_den","mu_trigger_num","mu_trigger_den","ele_triggerSeeded_num", "ele_triggerSeeded_den","ele_triggerUnseeded_num", "ele_triggerUnseeded_den","ele_iso_num", "ele_iso_den"};
+   std::vector<TString> leptonEffType{"mu_dxydz_num","mu_dxydz_den","mu_iso_num","mu_iso_den","mu_trigger_num","mu_trigger_den","ele_triggerSeeded_num", "ele_triggerSeeded_den","ele_triggerUnseeded_num", "ele_triggerUnseeded_den","ele_triggerSingle_num", "ele_triggerSingle_den","ele_iso_num", "ele_iso_den"};
 
 ////////////////////////////correction module////////////////////////////   
    std::mt19937 rng{125};
@@ -4298,6 +4300,7 @@ public :
         float metPhi,
         std::vector<int>& reg,
         std::vector<int>& allCh,
+	std::vector<std::vector<float>>& wgt,
         bool& dyInZPass,
         EventVars& ev
     );
@@ -4438,6 +4441,7 @@ public :
      put("ttM_reg",    ev.ttM_reg);
      put("nVtx",       ev.nVtx);       put("nVtxGood",   ev.nVtxGood);
      put("RhoFixedGridRhoFastjetAll", ev.rho);
+     put("jetSumPt", ev.jetSumPt);     put("ST", ev.ST);
    
      if (ev.hasCleanJet1) {
        put("jet1Pt",  ev.jet1Pt);
@@ -4465,7 +4469,7 @@ public :
    std::vector<TString> channelsFA{};
    std::vector<TString> channelsSys{"2l_eeInZ", "2l_mmInZ", "2l_eeOutZ", "2l_mmOutZ", "2l_em"};
    std::vector<TString> regions{"All", "AllLepIso","2b0j","1b0j","1j0t","1j1t","2j0t","2j1t","2j2t"};
-   std::vector<TString> sys{"eleReco","eleId","eleIso","muReco","muId","triggerSF","pu","bcTagSfCorr","LTagSfCorr","bcTagSfUnCorr","LTagSfUnCorr","topTagSF", "JesAbsolute","JesAbsoluteYear","JesBBEC1","JesBBEC1Year","JesFlavorQCD","JesRelativeBal","JesRelativeSample","Jes","Jer","UnclustEn"};
+   std::vector<TString> sys{"eleReco","eleId","eleIso","muReco","muId","triggerSF","pu","bcTagSfCorr","LTagSfCorr","bcTagSfUnCorr","LTagSfUnCorr","topTagSfEleBin1","topTagSfEleBin2", "topTagSfEleBin3", "topTagSfMuBin1","topTagSfMuBin2", "topTagSfMuBin3","JesAbsolute","JesAbsoluteYear","JesBBEC1","JesBBEC1Year","JesFlavorQCD","JesRelativeBal","JesRelativeSample","Jes","Jer","UnclustEn"};
    std::vector<TString> sysJec{"JesAbsolute","JesAbsoluteYear","JesBBEC1","JesBBEC1Year","JesFlavorQCD","JesRelativeBal","JesRelativeSample"};
    std::vector<TString> sysNotWeight{"JesAbsolute","JesAbsoluteYear","JesBBEC1","JesBBEC1Year","JesFlavorQCD","JesRelativeBal","JesRelativeSample","Jes","Jer","UnclustEn"};
    std::vector<TString> sysNormal{"Jes","Jer"};
@@ -4478,6 +4482,8 @@ public :
    std::vector<float> nominalWeights;
    std::vector<float> sysDownWeights;
    std::vector<float> sysUpWeights;
+  float weight_lep;
+  float weight_lep_Final;
 
    PU wPU;
    static const std::map<TString, std::tuple<int, int, const double*>> vars;
@@ -4532,11 +4538,14 @@ public :
    TH2F* h2_jetmap_afterVeto_tj;
 
 
-   TH1F*  Sf_topTagEff_mu_H;
-   TH1F*  Sf_topTagEff_ele_H;  
-   TH1F*  Sf_muTrigger_H;
-   TH1F*  Sf_muDxydz_H;
-   TH1F*  Sf_eleIso_H; 
+   TH2F*  Sf_muIso;
+   TH2F*  Sf_eleIso;  
+   TH2F*  Sf_muTrigger;
+   TH2F*  Sf_eleTriggerUnseeded;
+   TH2F*  Sf_eleTriggerSingle;
+   TH1F*  eff_eletopTag;
+   TH1F*  eff_mutopTag;
+
    string rochesterFile;
    string btagFile;
    string eleSF;
@@ -4593,67 +4602,66 @@ public :
   );
 
   MassRegressorONNX massRegressor_;
-  float ttMassReg_regMtt = -999.0f;
-  float evaluateRegMtt();  
-  
-  // Leptons
+float ttMassReg_regMtt = -999.0f;
+  float evaluateRegMtt();
+
+  // Region & Multiplicities
+  bool  ttMassReg_inRegion;
+  int   ttMassReg_regionId;
+  int   ttMassReg_nAk8, ttMassReg_nTopTag, ttMassReg_nAk4, ttMassReg_nBTag, ttMassReg_nPV;
+
+  // Dilepton System
   float ttMassReg_lep1Pt, ttMassReg_lep1Eta, ttMassReg_lep1Phi;
-  bool  ttMassReg_lep1InJet;
+  bool  ttMassReg_lep1Iso, ttMassReg_lep1InJet;
   float ttMassReg_lep2Pt, ttMassReg_lep2Eta, ttMassReg_lep2Phi;
-  bool  ttMassReg_lep2InJet;
-  float ttMassReg_llDr;
-  
-  // Top-tagged AK8 Jets
-  float ttMassReg_topJet1Pt, ttMassReg_topJet1Eta, ttMassReg_topJet1Phi, ttMassReg_topJet1Mass;
-  float ttMassReg_topJet1PtlFrac, ttMassReg_topJet1Drlj;
-  float ttMassReg_topJet2Pt, ttMassReg_topJet2Eta, ttMassReg_topJet2Phi, ttMassReg_topJet2Mass;
-  float ttMassReg_topJet2PtlFrac, ttMassReg_topJet2Drlj;
-  float ttMassReg_ttDphi, ttMassReg_ttDeta;
-  
-  // Reconstructed Tops & ttbar System
-  float ttMassReg_recoTop1Pt, ttMassReg_recoTop1Eta, ttMassReg_recoTop1Mass;
-  float ttMassReg_recoTop2Pt, ttMassReg_recoTop2Eta, ttMassReg_recoTop2Mass;
-  float ttMassReg_ttPt, ttMassReg_ttRapidity, ttMassReg_ttDy;
-  
-  // Neutrino Solver Outputs & Quality
-  float ttMassReg_nu1Pt, ttMassReg_nu2Pt, ttMassReg_nu1X, ttMassReg_nu2X;
-  float ttMassReg_nu1XOverJetP, ttMassReg_nu2XOverJetP;
-  float ttMassReg_nu1XOverLepP, ttMassReg_nu2XOverLepP;
-  bool  ttMassReg_solverOK, ttMassReg_solverAtEdge;
-  float ttMassReg_chi2Total, ttMassReg_chi2M1, ttMassReg_chi2M2, ttMassReg_chi2Met, ttMassReg_chi2Reg;
-  float ttMassReg_solverLambda, ttMassReg_metResX, ttMassReg_metResY, ttMassReg_metResMag;
-  
-  // MET & Geometry
+  bool  ttMassReg_lep2Iso, ttMassReg_lep2InJet;
+  float ttMassReg_llM, ttMassReg_llPt, ttMassReg_llDr, ttMassReg_llDphi;
+
+  // Leading 2 AK8 Jets & Di-AK8 Geometry
+  float ttMassReg_ak8Jet1Pt, ttMassReg_ak8Jet1Eta, ttMassReg_ak8Jet1Phi, ttMassReg_ak8Jet1Mass;
+  float ttMassReg_ak8Jet1IsTop, ttMassReg_ak8Jet1LepIdx, ttMassReg_ak8Jet1PtlFrac;
+  float ttMassReg_ak8Jet2Pt, ttMassReg_ak8Jet2Eta, ttMassReg_ak8Jet2Phi, ttMassReg_ak8Jet2Mass;
+  float ttMassReg_ak8Jet2IsTop, ttMassReg_ak8Jet2LepIdx, ttMassReg_ak8Jet2PtlFrac;
+  float ttMassReg_ak8_12_dPhi, ttMassReg_ak8_12_dEta;
+
+  // Leading 4 AK4 Jets
+  float ttMassReg_ak4Jet1Pt, ttMassReg_ak4Jet1Eta, ttMassReg_ak4Jet1Phi, ttMassReg_ak4Jet1Mass;
+  float ttMassReg_ak4Jet1IsB, ttMassReg_ak4Jet1dRL1, ttMassReg_ak4Jet1dRL2, ttMassReg_ak4Jet1dRAk8_1;
+  float ttMassReg_ak4Jet2Pt, ttMassReg_ak4Jet2Eta, ttMassReg_ak4Jet2Phi, ttMassReg_ak4Jet2Mass;
+  float ttMassReg_ak4Jet2IsB, ttMassReg_ak4Jet2dRL1, ttMassReg_ak4Jet2dRL2, ttMassReg_ak4Jet2dRAk8_1;
+  float ttMassReg_ak4Jet3Pt, ttMassReg_ak4Jet3Eta, ttMassReg_ak4Jet3Phi, ttMassReg_ak4Jet3Mass;
+  float ttMassReg_ak4Jet3IsB, ttMassReg_ak4Jet3dRL1, ttMassReg_ak4Jet3dRL2, ttMassReg_ak4Jet3dRAk8_1;
+  float ttMassReg_ak4Jet4Pt, ttMassReg_ak4Jet4Eta, ttMassReg_ak4Jet4Phi, ttMassReg_ak4Jet4Mass;
+  float ttMassReg_ak4Jet4IsB, ttMassReg_ak4Jet4dRL1, ttMassReg_ak4Jet4dRL2, ttMassReg_ak4Jet4dRAk8_1;
+
+  // MET & Global Hadronic/Transverse Scales
   float ttMassReg_metPt, ttMassReg_metPhi, ttMassReg_metSig;
-  float ttMassReg_metTopJet1DPhi, ttMassReg_metTopJet2DPhi;
   float ttMassReg_metL1DPhi, ttMassReg_metL2DPhi;
   float ttMassReg_metParL1, ttMassReg_metParL2;
-  
-  // Global & Transverse Baselines
-  float ttMassReg_HT, ttMassReg_ST, ttMassReg_visMtt, ttMassReg_visPt, ttMassReg_visMetMtt;
   float ttMassReg_mT_l1Met, ttMassReg_mT_l2Met;
-  int   ttMassReg_nPV;
-  
-  // AK4 Jets
-  int   ttMassReg_nAk4;
-  float ttMassReg_ak4Jet1Pt, ttMassReg_ak4Jet1Eta, ttMassReg_ak4Jet1Phi, ttMassReg_ak4Jet1Mass;
-  bool  ttMassReg_ak4Jet1Isb;
-  float ttMassReg_ak4Jet2Pt, ttMassReg_ak4Jet2Eta, ttMassReg_ak4Jet2Phi, ttMassReg_ak4Jet2Mass;
-  bool  ttMassReg_ak4Jet2Isb;
-  float ttMassReg_ak4Jet3Pt, ttMassReg_ak4Jet3Eta, ttMassReg_ak4Jet3Phi, ttMassReg_ak4Jet3Mass;
-  bool  ttMassReg_ak4Jet3Isb;
-  
-  // 0-Tag Lepton-b Pairing
-  float ttMassReg_mL1B1, ttMassReg_mL1B2, ttMassReg_mL2B1, ttMassReg_mL2B2;
-  float ttMassReg_dRL1B1, ttMassReg_dRL1B2, ttMassReg_dRL2B1, ttMassReg_dRL2B2;
-  
-  // Category, Targets & Truth Diagnostics
-  int   ttMassReg_category;
-  float ttMassReg_recoMtt, ttMassReg_genMtt, ttMassReg_genNu1X, ttMassReg_genNu2X;
-  
-  // Event Metadata
+  float ttMassReg_HT, ttMassReg_ST, ttMassReg_visMetMtt;
+
+  // Kinematic Reconstruction & Solver Outputs
+  float ttMassReg_recoMtt, ttMassReg_visMtt, ttMassReg_visPt;
+  float ttMassReg_ttPt, ttMassReg_ttRapidity, ttMassReg_ttDy;
+  float ttMassReg_ttDphi, ttMassReg_ttDeta;
+  float ttMassReg_topJet1Pt, ttMassReg_topJet1Eta, ttMassReg_topJet1Mass;
+  float ttMassReg_topJet1PtlFrac, ttMassReg_topJet1Drlj;
+  float ttMassReg_topJet2Pt, ttMassReg_topJet2Eta, ttMassReg_topJet2Mass;
+  float ttMassReg_topJet2PtlFrac, ttMassReg_topJet2Drlj;
+  float ttMassReg_recoTop1Pt, ttMassReg_recoTop1Eta, ttMassReg_recoTop1Mass;
+  float ttMassReg_recoTop2Pt, ttMassReg_recoTop2Eta, ttMassReg_recoTop2Mass;
+  float ttMassReg_nu1Pt, ttMassReg_nu2Pt;
+  float ttMassReg_chi2Total, ttMassReg_metResMag;
+
+  // Target & Event Metadata
+  float ttMassReg_genMtt;
   float ttMassReg_weight;
   int   ttMassReg_run, ttMassReg_lumi, ttMassReg_event;
+
+  std::unique_ptr<OnnxTopTagger> onnxTopTagEle_;
+  std::unique_ptr<OnnxTopTagger> onnxTopTagMu_;
+
 
   std::vector<lepton_candidate*> *selectedNonIsoLeptons;
   std::vector<lepton_candidate*> *selectedIsoLeptons;

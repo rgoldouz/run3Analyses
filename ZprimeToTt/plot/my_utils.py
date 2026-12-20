@@ -19,8 +19,8 @@ TGaxis.SetMaxDigits(2)
 
 #year=['2016preVFP', '2016postVFP', '2017','2018']
 year=['2024']
-regions=["All", "AllLepIso","2b0t","1b0t","0b0t","0b1t","1b1t","2b1t","2t"]
-regionsName=["All","AllLepIso", "2b0t","1b0t","0b0t","0b1t","1b1t","2b1t","2t"]
+regions=["All", "AllLepIso","2b0j","1b0j","1j0t","1j1t","2j0t","2j1t","2j2t"]
+regionsName=["All", "AllLepIso","2b0j","1b0j","1j0t","1j1t","2j0t","2j1t","2j2t"]
 channels=["2l_eeInZ", "2l_mmInZ", "2l_eeOutZ", "2l_mmOutZ", "2l_em"]
 channelsFake=["2lssEE_LF", "2lssEE_FF", "2lssEM_LF", "2lssEM_FF","2lssMM_LF", "2lssMM_FF", "3lonZ_LLF", "3lonZ_LFF","3lonZ_FFF","3loffZhigh_LLF", "3loffZhigh_LFF","3loffZhigh_FFF", "3loffZlow_LLF", "3loffZlow_LFF","3loffZlow_FFF"]
 
@@ -63,6 +63,8 @@ variables_dict = {
     "ttM_reg": "M(tt)[Regressed]",
     "ttDY":"Dy(tt)",
     "t1llMZw": "M(ll) [Z window] (for top jet candidate)",
+    "jetSumPt": "Ak8 sum PT",
+    "ST":"ST",
     "nVtxBeforePur": "Number of vertices before PU selection",
     "nVtxGoodBeforePur": "Number of good vertices before PU selection",
     "RhoFixedGridRhoFastjetAllBeforePur": "Rho_fixedGridRhoFastjetAll before PU selection",
@@ -541,7 +543,7 @@ def cutFlowTable(hists, samples, regions, ch, year,caption='2016', nsig=6):
 
 def stackPlots(hists, SignalHists, Fnames,FnamesS,errorRatio, folder='folder', ch = "channel", reg = "region", year='2016', var="sample", varname="v"):
     Blinded=False
-    if reg in ["2t","1b1t"]:
+    if reg in ["2j1t","2j2t"]:
         Blinded=True
     if not os.path.exists(folder):
        os.makedirs(folder)            
@@ -1289,6 +1291,7 @@ def draw2DEfficiencyMaps(h2_data, h2_mc, h2_sf,
         pad.SetRightMargin(0.16)  # Margin space for Z-axis colorbar
         pad.SetBottomMargin(0.14)
         pad.SetTopMargin(0.10)
+        pad.SetLogx(ROOT.kTRUE)
 
         h = hists[i]
         h.SetTitle(titles[i])
@@ -1309,6 +1312,88 @@ def draw2DEfficiencyMaps(h2_data, h2_mc, h2_sf,
 
         # "COLZ TEXT" prints heatmap colors with bin values overlaid
         h.Draw("COLZ TEXT")
+
+    canvas.Update()
+    canvas.SaveAs(f"{out_name}.png")
+    canvas.SaveAs(f"{out_name}.pdf")
+    return canvas
+
+
+import ROOT
+
+def get2DEfficiency(h2_num, h2_den, name="eff2D", title="MC Efficiency"):
+    """
+    Calculates a single 2D efficiency TH2D from numerator and denominator histograms.
+    Safely handles weighted MC and avoids TEfficiency null-pointer issues.
+    """
+    h2_eff = h2_den.Clone(name)
+    h2_eff.Reset()
+    h2_eff.SetTitle(title)
+    h2_eff.SetDirectory(0)
+
+    eff = (
+        ROOT.TEfficiency(h2_num, h2_den)
+        if ROOT.TEfficiency.CheckConsistency(h2_num, h2_den)
+        else None
+    )
+
+    for ix in range(1, h2_eff.GetNbinsX() + 1):
+        for iy in range(1, h2_eff.GetNbinsY() + 1):
+            if eff:
+                gbin = eff.GetGlobalBin(ix, iy)
+                val = eff.GetEfficiency(gbin)
+                err = 0.5 * (eff.GetEfficiencyErrorLow(gbin) + eff.GetEfficiencyErrorUp(gbin))
+            else:
+                den = h2_den.GetBinContent(ix, iy)
+                num = h2_num.GetBinContent(ix, iy)
+                val = num / den if den > 0 else 0.0
+                err_num = h2_num.GetBinError(ix, iy)
+                err_den = h2_den.GetBinError(ix, iy)
+                err = (
+                    val * ((err_num / num) ** 2 + (err_den / den) ** 2) ** 0.5
+                    if num > 0 and den > 0
+                    else 0.0
+                )
+
+            h2_eff.SetBinContent(ix, iy, val)
+            h2_eff.SetBinError(ix, iy, err)
+
+    return h2_eff
+
+
+def draw2DEfficiencyMap(h2_eff, title="MC Efficiency",
+                        x_title="p_{T} [GeV]", y_title="#eta",
+                        z_range=(0.5, 1.02),
+                        out_name="efficiency_2d_map", text_format="4.2f"):
+    """
+    Draws a single 2D efficiency heatmap matching the styling of draw2DEfficiencyMaps.
+    """
+    ROOT.gStyle.SetOptStat(0)
+    ROOT.gStyle.SetPaintTextFormat(text_format)
+    ROOT.gStyle.SetPalette(ROOT.kBird)
+
+    # Use a unique canvas name per output to avoid ROOT overwriting warnings in loops
+    canvas = ROOT.TCanvas(f"c_{out_name}", title, 750, 600)
+    canvas.SetLeftMargin(0.14)
+    canvas.SetRightMargin(0.16)
+    canvas.SetBottomMargin(0.14)
+    canvas.SetTopMargin(0.10)
+
+    h2_eff.SetTitle(title)
+    h2_eff.GetXaxis().SetTitle(x_title)
+    h2_eff.GetYaxis().SetTitle(y_title)
+
+    for axis in [h2_eff.GetXaxis(), h2_eff.GetYaxis(), h2_eff.GetZaxis()]:
+        axis.SetTitleSize(0.045)
+        axis.SetLabelSize(0.040)
+    h2_eff.GetYaxis().SetTitleOffset(1.2)
+    h2_eff.GetXaxis().SetTitleOffset(1.1)
+
+    zmin, zmax = z_range
+    h2_eff.SetMinimum(zmin)
+    h2_eff.SetMaximum(zmax)
+
+    h2_eff.Draw("COLZ TEXT")
 
     canvas.Update()
     canvas.SaveAs(f"{out_name}.png")
@@ -1590,3 +1675,118 @@ def drawEfficiencyPlot(eff_list, names, folder="eff",varname="v", out_name="effi
     canvas.hSF = hSF
     canvas.ref_line = ref_line
     return canvas
+
+
+def get1DEfficiency(h1_num, h1_den, name="eff1D", title="MC Efficiency"):
+    """
+    Calculates a 1D efficiency TGraphAsymmErrors from TH1 numerator and denominator.
+    Uses TEfficiency for asymmetric binomial errors, with a weighted-MC fallback.
+    """
+    use_teff = ROOT.TEfficiency.CheckConsistency(h1_num, h1_den)
+    if use_teff:
+        eff = ROOT.TEfficiency(h1_num, h1_den)
+    else:
+        # Fallback for NLO weighted MC where negative weights cause num > den in a bin
+        h_ratio = h1_num.Clone(f"{name}_tmp")
+        h_ratio.SetDirectory(0)
+        h_ratio.Sumw2()
+        h_ratio.Divide(h1_num, h1_den, 1.0, 1.0, "B")
+
+    xaxis = h1_den.GetXaxis()
+    nbins = h1_den.GetNbinsX()
+    gr = ROOT.TGraphAsymmErrors(nbins)
+    gr.SetName(name)
+    gr.SetTitle(title)
+
+    for ix in range(1, nbins + 1):
+        x = xaxis.GetBinCenter(ix)
+        ex_low = x - xaxis.GetBinLowEdge(ix)
+        ex_high = xaxis.GetBinUpEdge(ix) - x
+
+        if use_teff:
+            val = eff.GetEfficiency(ix)
+            ey_low = eff.GetEfficiencyErrorLow(ix)
+            ey_high = eff.GetEfficiencyErrorUp(ix)
+        else:
+            val = h_ratio.GetBinContent(ix)
+            ey_low = h_ratio.GetBinError(ix)
+            ey_high = ey_low
+
+        pt_idx = ix - 1  # TGraph points are 0-indexed
+        gr.SetPoint(pt_idx, x, val)
+        gr.SetPointError(pt_idx, ex_low, ex_high, ey_low, ey_high)
+
+    # Store histogram axis limits so the plot matches the exact pT range
+    gr._xmin = xaxis.GetXmin()
+    gr._xmax = xaxis.GetXmax()
+    return gr
+
+def draw1DEfficiencyPlot(gr_eff, title="MC Efficiency",
+                         x_title="p_{T} [GeV]", y_title="Efficiency",
+                         y_range=(0.0, 1.12),
+                         out_name="efficiency_1d_pt"):
+    """
+    Draws a publication-style 1D efficiency plot vs. pT.
+    """
+    ROOT.gStyle.SetOptStat(0)
+    ROOT.gStyle.SetGridStyle(3)
+    ROOT.gStyle.SetGridColor(ROOT.kGray + 1)
+
+    canvas = ROOT.TCanvas(f"c_{out_name}", title, 800, 620)
+    canvas.SetLeftMargin(0.14)
+    canvas.SetRightMargin(0.05)
+    canvas.SetBottomMargin(0.13)
+    canvas.SetTopMargin(0.09)
+    canvas.SetGridx()
+    canvas.SetGridy()
+    canvas.SetTickx(1)
+    canvas.SetTicky(1)
+
+    # Marker and line styling
+    color = ROOT.kAzure + 2
+    gr_eff.SetTitle(title)
+    gr_eff.SetMarkerStyle(20)       # Solid circle
+    gr_eff.SetMarkerSize(1.2)
+    gr_eff.SetMarkerColor(color)
+    gr_eff.SetLineColor(color)
+    gr_eff.SetLineWidth(2)
+
+    # "APZ": Axis + Points with error bars, no end-caps on bin-width bars
+    gr_eff.Draw("APZ")
+
+    # Configure axes
+    xaxis = gr_eff.GetXaxis()
+    yaxis = gr_eff.GetYaxis()
+    xaxis.SetTitle(x_title)
+    yaxis.SetTitle(y_title)
+
+    for axis in (xaxis, yaxis):
+        axis.SetTitleSize(0.045)
+        axis.SetLabelSize(0.040)
+    xaxis.SetTitleOffset(1.15)
+    yaxis.SetTitleOffset(1.30)
+
+    if hasattr(gr_eff, "_xmin") and hasattr(gr_eff, "_xmax"):
+        xaxis.SetLimits(gr_eff._xmin, gr_eff._xmax)
+
+    ymin, ymax = y_range
+    yaxis.SetRangeUser(ymin, ymax)
+
+    # Draw a subtle dashed reference line at Efficiency = 1.0
+    if ymin < 1.0 <= ymax:
+        xmin = xaxis.GetXmin()
+        xmax = xaxis.GetXmax()
+        line = ROOT.TLine(xmin, 1.0, xmax, 1.0)
+        line.SetLineStyle(2)
+        line.SetLineColor(ROOT.kGray + 2)
+        line.SetLineWidth(1)
+        line.Draw("SAME")
+        canvas._ref_line = line  # Prevent Python GC from deleting the line
+
+    canvas.Update()
+    canvas.SaveAs(f"{out_name}.png")
+    canvas.SaveAs(f"{out_name}.pdf")
+    return canvas
+
+
+
